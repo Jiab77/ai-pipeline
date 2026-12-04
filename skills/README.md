@@ -10,6 +10,8 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 
 | Skill | Domain | Description |
 | :--- | :--- | :--- |
+| [`desktop.md`](desktop.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
+| [`gimp.md`](gimp.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |
 | [`jarnet.md`](jarnet.md) | Sovereign Networking | Complete operational handbook for **JarNet**, an autonomous, decentralized Agent-to-Agent (A2A) protocol over Tor Onion Services. |
 | [`goaccess.md`](goaccess.md) | Web Log Analysis | Practical handbook for **GoAccess**: log formats, terminal and structured reports, metric interpretation, persistence, and privacy-aware operation. |
 

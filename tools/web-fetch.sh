@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.4.6
+# Version: 0.4.7
 # ==============================================================================
 
 # Options
@@ -22,13 +22,15 @@ USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 # TOR_PROXY="socks5h://${TOR_HOST}:${TOR_PORT}"
 # TOR_PROXY_MOBILE="socks4a://${TOR_HOST}:${TOR_PORT}"
 
+# Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
+AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Internals
 BIN_CURL=$(command -v curl 2>/dev/null)
 BIN_CURL_IMP=$(command -v curl-impersonate 2>/dev/null)
 BIN_HTMLQ=$(command -v htmlq 2>/dev/null)
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-AIDE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONFIG_DIR="${AIDE_ROOT}/config"
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
 LOG_FILE="${SCRIPT_NAME}.log"

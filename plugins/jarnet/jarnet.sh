@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # ==============================================================================
-# plugins/jarnet.sh — Mechanical engine for the JARNET protocol
+# plugins/jarnet/jarnet.sh — Mechanical engine for the JARNET protocol
 # ==============================================================================
 # Implements the protocol listener, envelope handling, identity and peer
 # onboarding, journaling, and Tor hidden-service lifecycle.
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.3.1
+# Version: 1.3.2
 #
 # Contract: jarnet.md 1.3; wire envelope v:1
 # Conformance oracle: tests/jarnet-selftest.sh
@@ -89,9 +89,16 @@
 #              string "<callsign>|<onion>.onion>"
 # ============================================================================
 
+# Options
+[[ -e $HOME/.debug ]] && set -x
 set -u
 
-JARNET_ROOT="${JARNET_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
+AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
+
+# Internals
+JARNET_ROOT="${JARNET_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 JARNET_DIR="${JARNET_DIR:-${JARNET_ROOT}/data/jarnet}"
 JARNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JARNET_SCRIPT_FILE="${BASH_SOURCE[0]##*/}"
@@ -1146,8 +1153,16 @@ jarn_proc_cmdline() {
 
 # Ownership is proven by the ENVIRONMENT tag the holder was launched with —
 # a live pid is not a live control connection (measured, step 3 note).
+# macOS fallback (measured on Titi's Mac 2026-12-03): ps eww does NOT expose
+# the holder env there, so the env tag check false-negatives and the node
+# reports a LIVE holder as dead (holder_alive=false on a living holder).
+# The holder cmdline embeds OUR per-data-dir resp path + port — a cmdline
+# match is an ownership proof on both platforms.
 jarn_holder_is_ours() {
-  jarn_proc_env "${1:-}" | grep -qF "JARNET_HOLDER=${JARNET_DIR}"
+  local p="${1:-}"
+  [[ -n $p ]] || return 1
+  jarn_proc_env "$p" | grep -qF "JARNET_HOLDER=${JARNET_DIR}" && return 0
+  jarn_proc_cmdline "$p" | grep -qF "$J_HRESP"
 }
 
 jarn_holder_pid() {
@@ -1218,7 +1233,7 @@ jarn_listener_start() {
   # §4: the listener binds LOOPBACK ONLY — a socket reachable from a shared
   # interface is non-conformant, whatever the peer list believes.
   JARNET_LISTENER="$JARNET_DIR" socat "TCP-LISTEN:${LPORT},bind=127.0.0.1,reuseaddr,fork" \
-        "EXEC:bash ${JARNET_ROOT}/plugins/jarnet.sh serve" >/dev/null 2>&1 &
+        "EXEC:bash ${JARNET_SCRIPT_DIR}/jarnet.sh serve" >/dev/null 2>&1 &
   printf '%s\n' "$!" > "$J_PID"
   sleep 0.4
 
@@ -1288,16 +1303,35 @@ jarn_hsfetch() {
   fi
 }
 
+# Portable holder kill: group (Linux/setsid) AND bare pid AND children, with
+# VERIFIED death. macOS/nohup gives the holder NO private process group, so a
+# group-only kill is a silent no-op there; unlinking the pidfile anyway would
+# orphan a LIVE holder (measured on Titi's Mac, 2026-11-17/18).
+jarn_holder_kill() {
+  local hp="${1:?}" sig
+  for sig in TERM KILL; do
+    kill -"$sig" -- -"$hp" 2>/dev/null    # group: Linux/setsid only
+    kill -"$sig" "$hp" 2>/dev/null        # the holder bash itself
+    pkill -"$sig" -P "$hp" 2>/dev/null    # its children (the socat pipe)
+    for _ in 1 2 3 4 5 6; do
+      kill -0 "$hp" 2>/dev/null || break
+      sleep 0.2
+    done
+    kill -0 "$hp" 2>/dev/null || return 0
+  done
+  return 1   # still alive after KILL: do NOT lie, do NOT unlink
+}
+
 # ADD_ONION with the stored key — NEW:ED25519-V3 at the first up, then the
 # same key forever (same key => same address, measured twice). The holder
 # keeps the control connection OPEN: the onion lives exactly as long as the
 # holder (§11.4 by construction — no Detach, no DEL_ONION, frank death).
 jarn_publish_cleanup() {
   local hp="${1:?}"
-  kill -- -"$hp" 2>/dev/null
+  jarn_holder_kill "$hp" || return 1
   rm -f "$J_HOLDER" "$J_HRESP"
+  return 0
 }
-
 jarn_publish() {  # -> ServiceID (56 base32) on stdout
   local alias key hex sid priv existing waited hp hrc diag
   # Idempotent only for a live holder of OURS. A foreign holder is hands off.
@@ -1405,20 +1439,20 @@ jarn_publish() {  # -> ServiceID (56 base32) on stdout
   fi
   printf '%s' "$sid"
 }
-
-# down's other half: the onion dies with its holder — kill the whole process
-# group (setsid), never a bare pid whose children would keep the pipe open.
+# down's other half: the onion dies with its holder — kill group + pid +
+# children, with VERIFIED death (never unlink the pidfile of a live holder).
 jarn_unpublish() {
   local pid; pid=$(jarn_holder_pid)
   case $? in
-    0) kill -- -"$pid" 2>/dev/null; rm -f "$J_HOLDER"; printf '%s' "$pid" ;;
+    0) if jarn_holder_kill "$pid"; then rm -f "$J_HOLDER"; printf '%s' "$pid"; return 0
+       else printf 'unkillable'; return 3; fi ;;
     2) printf 'foreign'; return 2 ;;   # another node's holder: hands off
     *) rm -f "$J_HOLDER"; printf '0' ;;
   esac
   rm -f "$J_HRESP"
 }
 
-# §10.6: a status confesses orphans, it does not hide them.
+# §10.6: a status confesses orphans, it does not hide them.                                                                                    
 jarn_orphans() {
   local out="" tracked p
   tracked=$(jarn_listener_pid 2>/dev/null || printf '0')

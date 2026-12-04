@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.9.8
+# Version: 1.10.0
 # ==============================================================================
 
 # Idempotent sourcing guard — allow safe re-sourcing (composition root pattern)
@@ -44,7 +44,7 @@ HEARTBEAT_THRESHOLD=15
 # Settings
 DETECT_MODE="${DETECT_MODE:-off}"                   # Visual feedback auto-detection (images|videos|all|off)
 REASONING_EFFORT="${REASONING_EFFORT:-low}"         # Set default reasoning effort (low|medium|high|xhigh)
-SHOW_THINKING="${SHOW_THINKING:-on}"                # Set default reasoning display (on|off)
+REASONING_DISPLAY="${REASONING_DISPLAY:-on}"        # Set default reasoning display (on|off)
 MAX_OUTPUT_TOKENS="${MAX_OUTPUT_TOKENS:-128000}"
 ENGINE_VERSION="${ENGINE_VERSION:-.v2}"             # Select engine version
 AUDIO_LANG="${AUDIO_LANG:-auto}"                    # Set default audio language
@@ -71,26 +71,28 @@ ZDR_ENFORCED=false            # Enforce Zero Data Retention for all cloud provid
 [[ -e $HOME/.debug ]] && DEBUG=true
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
+AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Internals
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
-DATA_STORE="${SCRIPT_DIR}/data"
+DATA_STORE="${AIDE_ROOT}/data"
+AVATAR_DIR="${DATA_STORE}/avatar"
 MEMORY_DIR="${DATA_STORE}/memory"
-CONFIG_DIR="${SCRIPT_DIR}/config"
-MODELS_DIR="${SCRIPT_DIR}/models"
+MODELS_DIR="${AIDE_ROOT}/models"
+LLM_DIR="${AIDE_ROOT}/llm"
 LIB_DIR="${SCRIPT_DIR}/lib"
 ENG_DIR="${SCRIPT_DIR}/engines"
 PLUG_DIR="${SCRIPT_DIR}/plugins"
-TOOLS_DIR="${SCRIPT_DIR}/tools"
 TOOLS_HANDLER="${SCRIPT_DIR}/tools.sh"
-NET_HANDLER="${PLUG_DIR}/jarnet.sh"
+NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
 IMG_HANDLER="${ENG_DIR}/image${ENGINE_VERSION}.sh"
 VID_HANDLER="${ENG_DIR}/video${ENGINE_VERSION}.sh"
 VOC_HANDLER="${ENG_DIR}/voice${ENGINE_VERSION}.sh"
 SPE_HANDLER="${ENG_DIR}/speech${ENGINE_VERSION}.sh"
-WEB_SERVER="${SCRIPT_DIR}/web/server.php"
+WEB_SERVER="${AIDE_ROOT}/web/server.php"
 SCRIPT_CONFIG="${CONFIG_DIR}/${SCRIPT_NAME}.conf"
 MODELS_CONFIG="${CONFIG_DIR}/models.json"
 PROVIDERS_CONFIG="${PROVIDERS_CONFIG:-${CONFIG_DIR}/providers${ENGINE_VERSION}.json}"
@@ -101,13 +103,12 @@ LIB_DEPS=("helpers" "nightmare" "base64" "timeout" "sha256" "animate")
 BIN_DEPS=("curl" "awk" "sed" "openssl" "jq" "htmlq" "websocat" "grep" "cut" "tr" "printf")
 BIN_DEPS_MOBILE=("${BIN_DEPS[@]}" "adb")
 BIN_FIGLET=$(command -v figlet 2>/dev/null)
-BIN_SYSTEMCTL=$(command -v systemctl 2>/dev/null)
 BIN_TOR=$(command -v tor 2>/dev/null)
 TOR_CONFIG="${CONFIG_DIR}/torrc"
 IS_MEDIA=false
 
 # Keys
-KEYS_DIR="${SCRIPT_DIR}/keys"
+KEYS_DIR="${AIDE_ROOT}/keys"
 MASTER_KEY_FILE="${KEYS_DIR}/key.dat"
 KEYRING_CIPHER=""
 KEYRING_PBKDF2=1
@@ -117,8 +118,8 @@ CREDENTIALS="${HOME}/.creds"
 # Sovereign Personality & Identity
 AI_NAME="${AI_NAME:-Jarvis}"
 AI_GENDER="${AI_GENDER:-male}"
-AI_AVATAR="${CONFIG_DIR}/avatar.md"
-AI_RULES="${CONFIG_DIR}/rules.md"
+AI_AVATAR="${LLM_DIR}/avatar.md"
+AI_RULES="${LLM_DIR}/rules.md"
 
 # Local Computing Controls
 QUANTIZATION="q8_0"   # Target quantization for resource-frugal models
@@ -580,6 +581,7 @@ get_self_version() {
 create_local_data_store() {
   mkdir -p "$DATA_STORE"
   mkdir -p "$MEMORY_DIR"
+  mkdir -p "$AVATAR_DIR"
 }
 
 create_local_model_cache() {
@@ -763,30 +765,14 @@ handle_tor() {
   detect_tor ; tor_status=$?
   [[ $tor_status -eq 0 ]] && return $tor_status
 
-  if is_termux; then
-    if [[ -n $BIN_TOR ]]; then
-      log_info "Starting Tor privacy tunnel..."
-      start_tor_detached
-    else
-      error "Missing required 'tor' binary. Please install it."
-    fi
+  # Always rely on the pipeline's own Tor instance (config/torrc).
+  # Any system-wide Tor service is deliberately ignored: both can coexist
+  # since they listen on different ports.
+  if [[ -n $BIN_TOR ]]; then
+    log_info "Starting Tor privacy tunnel..."
+    start_tor_detached
   else
-    if [[ -n $BIN_SYSTEMCTL ]]; then
-      if [[ ! $(systemctl is-active tor.service) == "active" ]]; then
-        if [[ -n $BIN_TOR ]]; then
-          log_info "Starting Tor privacy tunnel..."
-          start_tor_detached
-        else
-          error "Missing required 'tor' binary or service. Please install it."
-        fi
-        # error "Tor service not started. Please run: sudo systemctl start tor.service"
-      fi
-    elif [[ -n $BIN_TOR ]]; then
-      log_info "Starting Tor privacy tunnel..."
-      start_tor_detached
-    else
-      error "Missing required 'tor' binary or service. Please install it."
-    fi
+    error "Missing required 'tor' binary. Please install it."
   fi
 
   wait_for_tor || check_tor
@@ -1400,13 +1386,13 @@ set_base_tools() {
   case $BACKEND in
     ollama|llamacpp)
       if [[ $memory_size -gt 8 ]]; then
-        BASE_TOOLS="${TOOLS_DIR}/tools.json"
+        BASE_TOOLS="${CONFIG_DIR}/tools.json"
       else
-        BASE_TOOLS="${TOOLS_DIR}/tools-light.json"
+        BASE_TOOLS="${CONFIG_DIR}/tools-light.json"
       fi
     ;;
     external)
-      BASE_TOOLS="${TOOLS_DIR}/tools.json"
+      BASE_TOOLS="${CONFIG_DIR}/tools.json"
     ;;
   esac
 }
@@ -1420,7 +1406,7 @@ set_state() {
      --arg schema "${BASE_TOOLS##*/}" \
      --arg model "$CHAT_MODEL" \
      --arg vision "$VISION_MODEL" \
-     --arg thinking "$SHOW_THINKING" \
+     --arg thinking "$REASONING_DISPLAY" \
      --arg effort "$REASONING_EFFORT" \
      --arg detect "$DETECT_MODE" \
      --arg memory "$MEMORY_STRUCTURE_TYPE" \
@@ -1571,13 +1557,13 @@ Generated at bootstrap by \`generate_self_architecture()\`.
 ## Your Origin
 **Creator:** https://github.com/jiab77
 **Source:** https://github.com/jiab77/ai-pipeline
-**Local:** $SCRIPT_DIR
+**Local:** $AIDE_ROOT
 **Birth:** 2026-05-30 (1st commit)
 
 ## Your Core Files
 - \`${core_file##*/}\` — Cognitive engine (API calls, memory, providers, AUTH tag)
 - \`${cli_file}\` — Interface layer (slash commands, /provider, /launch, /fallback)
-- \`${IMG_HANDLER##*/}\` — Image rendering engine (create_image, config-driven sizing, EXIF cleanup, pollinations fallback)
+- \`${IMG_HANDLER##*/}\` — Image rendering engine (create_image, config-driven sizing, EXIF cleanup, default fallback)
 - \`${VID_HANDLER##*/}\` — Video rendering engine (create_video, config-driven sizing, EXIF cleanup)
 - \`${VOC_HANDLER##*/}\` — Voice rendering engine (config-driven voice, EXIF cleanup)
 - \`${SPE_HANDLER##*/}\` — Speech capture engine (config-driven)
@@ -1595,7 +1581,7 @@ Generated at bootstrap by \`generate_self_architecture()\`.
 **Config file:** \`${CONFIG_DIR##*/}/${PROVIDERS_CONFIG##*/}\`
 
 ## Your Constraints
-- **Rules** (\`${CONFIG_DIR##*/}/rules.md\`) — Non-negotiable safety boundaries
+- **Rules** (\`${LLM_DIR##*/}/rules.md\`) — Non-negotiable safety boundaries
 - **Deny-by-default** — Actions require human consent
 - **Workspace containment** — No system directory exploration
 - **Anti-XPIA** — \`compute_device_tag()\` + \`wrap_external_content()\`
@@ -1664,12 +1650,14 @@ normalize_history() {
         # arguments, which are coerced to a JSON string. A poisoned messages.json
         # therefore self-heals on load, and heal_history_file stays a no-op on
         # healthy files (the transform is idempotent).
-        if (.role == "assistant") and ((.tool_calls | type) == "array") then
-          [ .tool_calls = [ .tool_calls[]
-              | .function.arguments = (if (.function.arguments | type) == "string"
-                                       then .function.arguments
-                                       else ((.function.arguments // {}) | tostring) end) ] ]
-        else [.] end
+        # reasoning_content is provider-specific (rejected by Groq & co) -> never persisted
+        (if .role == "assistant" then del(.reasoning_content) else . end)
+        | if (.role == "assistant") and ((.tool_calls | type) == "array") then
+            [ .tool_calls = [ .tool_calls[]
+                | .function.arguments = (if (.function.arguments | type) == "string"
+                                         then .function.arguments
+                                         else ((.function.arguments // {}) | tostring) end) ] ]
+          else [.] end
       elif .type == "function_call_output" then
         [{ role: "tool", tool_call_id: (.call_id // ""), name: (.name // "tool"), content: (.output // "") }]
       elif .type == "function_call" then
@@ -1896,7 +1884,7 @@ set_model_settings() {
 }
 
 set_system_prompt() {
-  local SLM_PROMPT ; SLM_PROMPT=$(<"${CONFIG_DIR}/slm-prompt.md")
+  local SLM_PROMPT ; SLM_PROMPT=$(<"${LLM_DIR}/slm-prompt.md")
   local CORE_FILE
 
   # Define system prompt for cloud models
@@ -1959,9 +1947,9 @@ set_system_prompt() {
   # Sets important rules
   [[ -n $CORE_LIB && -r $CORE_LIB ]] && CORE_FILE="${CORE_LIB##*/}"
   if [[ -n $CORE_FILE ]]; then
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${CORE_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
+    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${CORE_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
   else
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
+    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
   fi
   SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities."
 }
@@ -1974,12 +1962,29 @@ api_call_type_completions() {
   local payload="$1"
   local url="$2"
   local -a curl_opts ; curl_opts=("-sSL")
+  local current_model
 
   # Add required arguments when TOR is enabled
   [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
   # Override URL when necessary
   [[ -z $url ]] && url="$PROVIDER_API_URL"
+
+  # Get current model
+  current_model=$(jq -rc .model <<< "$payload" 2>/dev/null)
+
+  # Remove 'reasoning_content' from history messages in payload (causes issues)
+  if [[ $PROVIDER == "groq" || $current_model == *grok* || $current_model == *openai* ]]; then
+    payload=$(jq -rc '
+      .messages |= map(
+        if .role == "assistant"
+        then del(.reasoning_content)
+        else .
+        end
+      )
+    ' <<< "$payload" 2>/dev/null)
+    [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning content removed explicitely for this model."
+  fi
 
   # Provider selector
   case $PROVIDER in
@@ -2014,9 +2019,6 @@ api_call_type_completions() {
       # Disable reasoning for OpenAI (causes issues)
       payload=$(jq -rc 'del(.reasoning)' <<< "$payload" 2>/dev/null)
       [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitely for Hugging Face."
-
-      # Get current model
-      local current_model ; current_model=$(jq -rc .model <<< "$payload" 2>/dev/null)
 
       # Apply fastest provider selector on the current model
       payload=$(jq -rc '.model = "'"$current_model"':fastest"' <<< "$payload" 2>/dev/null)
@@ -2082,17 +2084,6 @@ api_call_type_completions() {
       # Disable reasoning for Groq (causes issues)
       payload=$(jq -rc 'del(.reasoning)' <<< "$payload")
       [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitely for Groq."
-
-      # Remove 'reasoning_content' from history messages in payload (causes issues)
-      payload=$(jq -rc '
-        .messages |= map(
-          if .role == "assistant"
-          then del(.reasoning_content)
-          else .
-          end
-        )
-      ' <<< "$payload" 2>/dev/null)
-      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning content removed explicitely for Groq."
 
       # Groq rate-limiter handling code
       local response attempt=1 max_attempts=3
@@ -2689,11 +2680,8 @@ get_provider_models() {
   local -a curl_opts ; curl_opts=("-fsSL" "--connect-timeout" "10" "--max-time" "30")
   local url key version
 
-  # Groq blocks Tor (Cloudflare 403) — direct connection only.
-  # Same exception as init_core(), applied to catalogue lookups too.
-  if [[ $target_provider == "groq" ]]; then
-    USE_TOR=false
-  fi
+  # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
+  [[ $target_provider == "groq" || $target_provider == "infomaniak" ]] && USE_TOR=false
 
   # Add required arguments when TOR is enabled
   [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
@@ -3000,6 +2988,7 @@ list_provider_balance() {
 #   6. save_to_history  : "true" or "false" (automatically synchronizes and saves to messages.json)
 #   7. exit_keyword     : Exit loop early if keyword found (e.g. "[CONSOLIDATION_COMPLETE]")
 #   8. history_messages : Optional persistent history array
+#   9. start_time       : Optional chat start time in shell seconds
 # -----------------------------------------------------------------------------
 
 run_inference_loop() {
@@ -3011,6 +3000,7 @@ run_inference_loop() {
   local save_to_history="${6:-false}"
   local exit_keyword="${7:-}"
   local history_messages="${8:-[]}"
+  local start_time="${9:-}" end_time=""
   local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local final_content tools_payload
   local raw_res balance usage resolved_model
@@ -3023,8 +3013,13 @@ run_inference_loop() {
   if [[ "$tools_option" == "all" ]]; then
     tools_payload=$(<"$BASE_TOOLS")
   elif [[ "$tools_option" == "readonly" ]]; then
-    # Exclude file modifications (write_file, edit_file, apply_diff) and local execution (exec_command)
-    tools_payload=$(jq -rc '[.[] | select(.function.name as $n | ["write_file", "edit_file", "apply_diff", "exec_command"] | index($n) | not)]' "$BASE_TOOLS" 2>/dev/null)
+    # Exclude file modifications, local execution and desktop control
+    tools_payload=$(jq -rc '[.[] | select(.function.name as $n | [
+      "write_file", "edit_file", "apply_diff",
+      "exec_command", "exec_shell_command",
+      "desktop_start", "desktop_status", "desktop_stop",
+      "desktop_actions", "desktop_capture"
+    ] | index($n) | not)]' "$BASE_TOOLS" 2>/dev/null)
   fi
 
   # Magic loop :P
@@ -3107,7 +3102,7 @@ run_inference_loop() {
     [[ -n $resolved_model && ! $resolved_model == "null" && ! $output_stream == "silent" ]] && log "\n✨ [Resolved Model] -> ${CLR_B_CYAN}${resolved_model}${ANSI_RESET}"
 
     # Output thinking (reasoning) if present
-    if [[ $SHOW_THINKING == true || $SHOW_THINKING == "on" || $SHOW_THINKING == "ON" ]]; then
+    if [[ $SHOW_THINKING == true || $REASONING_DISPLAY == "on" || $REASONING_DISPLAY == "ON" ]]; then
       if [[ -n $reasoning && ! $reasoning == "null" ]]; then
         if [[ "$output_stream" == "stdout" ]]; then
           show_thinking_header
@@ -3153,6 +3148,14 @@ run_inference_loop() {
           payload_messages=$(jq -rc --rawfile ast "$TEMP_PAYLOAD_ASSISTANT" '. + [($ast | fromjson)]' <<<"$payload_messages" 2>/dev/null)
         fi
         local hist_ast="${history_assistant_msg:-$assistant_msg}"
+
+        # Remove 'reasoning_content' from the persisted assistant turn (same scope as api_call_type_completions)
+        if [[ -n $hist_ast ]] && [[ $PROVIDER == "groq" || $active_model == *grok* || $active_model == *openai* ]]; then
+          local hist_ast_clean ; hist_ast_clean=$(jq -rc 'del(.reasoning_content)' <<< "$hist_ast" 2>/dev/null)
+          [[ -n $hist_ast_clean ]] && hist_ast="$hist_ast_clean"
+          [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning content removed from history for this model."
+        fi
+
         if [[ -n $hist_ast ]]; then
           printf "%s" "$hist_ast" > "$TEMP_PAYLOAD_ASSISTANT_HISTORY"
           history_messages=$(jq -rc --rawfile ast "$TEMP_PAYLOAD_ASSISTANT_HISTORY" '. + [($ast | fromjson)]' <<<"$history_messages" 2>/dev/null)
@@ -3287,6 +3290,10 @@ run_inference_loop() {
           persist_history "$history_messages" "$messages_path"
         fi
       fi
+
+      # Save end duration
+      end_time=$SECONDS
+
       # Print usage metrics to STDERR to avoid polluting stdout
       if [[ -n $usage && ! $usage == "null" ]]; then
         # Usage payload shape differs per API — normalized in one jq pass (see provider docs):
@@ -3340,6 +3347,10 @@ run_inference_loop() {
               *) echo -e "${CLR_B_CYAN}Credits:${ANSI_RESET} ${CLR_B_GREEN}${balance} USD${ANSI_RESET}" ;;
             esac
           fi
+          if [[ -n $start_time && -n $end_time ]]; then
+            local elapsed=$((end_time - start_time))
+            printf '%bTotal Time:%b %b%dm %02ds%b\n' "$CLR_B_CYAN" "$ANSI_RESET" "$CLR_B_WHITE" "$((elapsed / 60))" "$((elapsed % 60))" "$ANSI_RESET"
+          fi
           echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
         } >&2
       fi
@@ -3368,6 +3379,7 @@ run_inference_loop() {
 # -----------------------------------------------------------------------------
 
 call_task_agent() {
+  local start_time=$SECONDS
   local agent_type="$1"
   local system_inst="$2"
   local user_content="$3"
@@ -3415,7 +3427,7 @@ call_task_agent() {
   )
 
   # Call the unified inference loop
-  run_inference_loop "$active_model" "$ALL_MESSAGES" "$tools_option" "$enable_reasoning" "stderr" "false" "" "$ALL_MESSAGES"
+  run_inference_loop "$active_model" "$ALL_MESSAGES" "$tools_option" "$enable_reasoning" "stderr" "false" "" "$ALL_MESSAGES" "$start_time"
 }
 
 route_request() {
@@ -3463,6 +3475,7 @@ clear_memory() {
 }
 
 consolidate_memory() {
+  local start_time=$SECONDS
   local dynamic_system
   local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local PAYLOAD_MESSAGES
@@ -3497,8 +3510,7 @@ Take as many tool calls as you need. When you are fully done organizing and savi
   PAYLOAD_MESSAGES=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$ALL_MESSAGES" 2>/dev/null)
 
   # Call the unified inference loop
-  run_inference_loop "$CHAT_MODEL" "$PAYLOAD_MESSAGES" "all" "true" "$output" "false" "[CONSOLIDATION_COMPLETE]" "$ALL_MESSAGES" || \
-    errors=1
+  run_inference_loop "$CHAT_MODEL" "$PAYLOAD_MESSAGES" "all" "true" "$output" "false" "[CONSOLIDATION_COMPLETE]" "$ALL_MESSAGES" "$start_time" || errors=1
 
   # Prune main context: Keep only the system prompt + last 2 turns of the original conversation
   if [[ $errors -eq 0 ]]; then
@@ -3534,6 +3546,7 @@ check_and_trigger_heartbeat() {
 # -----------------------------------------------------------------------------
 
 send_message() {
+  local start_time=$SECONDS
   local prompt="$1"
   local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local dynamic_system
@@ -3641,7 +3654,7 @@ send_message() {
   log "\n${CLR_B_CYAN}${ICON_SEND} Sending query to ${target_desc}...${ANSI_RESET}"
 
   # Call the unified inference loop
-  run_inference_loop "$active_model" "$PAYLOAD_MESSAGES" "all" "true" "stdout" "true" "" "$ALL_MESSAGES"
+  run_inference_loop "$active_model" "$PAYLOAD_MESSAGES" "all" "true" "stdout" "true" "" "$ALL_MESSAGES" "$start_time"
 
   # Restore original provider if a vision fallback was used
   restore_temp_state
@@ -3723,6 +3736,7 @@ serve() {
 # -----------------------------------------------------------------------------
 
 run_one_shot_pipeline() {
+  local start_time=$SECONDS
   local backend_upper ; backend_upper=$(to_upper "$BACKEND")
   local provider_upper ; provider_upper=$(to_upper "$PROVIDER")
   local RETURNED_CODE ARCHITECT_PLAN CODER_JUDGMENT INTENT CONTEXT_DATA
@@ -3790,7 +3804,7 @@ run_one_shot_pipeline() {
     )
 
     # Call the unified inference loop
-    run_inference_loop "$CHAT_MODEL" "$ALL_MESSAGES" "all" "true" "stdout" "false" "" "$ALL_MESSAGES"
+    run_inference_loop "$CHAT_MODEL" "$ALL_MESSAGES" "all" "true" "stdout" "false" "" "$ALL_MESSAGES" "$start_time"
     exit $?   # End of Question Mode
 
   # Route B: Compare Mode
@@ -3816,7 +3830,7 @@ run_one_shot_pipeline() {
     )
 
     # Call the unified inference loop
-    run_inference_loop "$CHAT_MODEL" "$JSON_PAYLOAD" "none" "true" "stdout" "false" "" "$JSON_PAYLOAD"
+    run_inference_loop "$CHAT_MODEL" "$JSON_PAYLOAD" "none" "true" "stdout" "false" "" "$JSON_PAYLOAD" "$start_time"
     exit $?   # End of Compare Mode
 
   # Route C: Task Mode
@@ -4011,7 +4025,7 @@ run_agent() {
       log_success "JarNet online: ${CLR_B_YELLOW}${my_addr}.onion${ANSI_RESET}"
       log_info "Onboarding token: ${ANSI_BOLD}${CLR_B_WHITE}${my_onboarding}${ANSI_RESET} (copy/paste to peer)"
     else
-      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/${jarnet_bin##*/} doctor' to find out why."
+      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/jarnet/${jarnet_bin##*/} doctor' to find out why."
       return 1
     fi
   else
@@ -4165,7 +4179,7 @@ jarnet_start() {
       log_success "JarNet online: ${CLR_B_YELLOW}${my_addr}.onion${ANSI_RESET}"
       log_info "Onboarding token: ${ANSI_BOLD}${CLR_B_WHITE}${my_onboarding}${ANSI_RESET} (copy/paste to peer)"
     else
-      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/${jarnet_bin##*/} doctor' to find out why."
+      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/jarnet/${jarnet_bin##*/} doctor' to find out why."
       return 1
     fi
   else
@@ -4336,7 +4350,7 @@ parse_cli_args() {
       --voice|voice) VOICE_PROVIDER="${2:-}" ; shift 2 ;;
       --speech|speech) SPEECH_PROVIDER="${2:-}" ; shift 2 ;;
       --model|model) USER_MODEL="${2:-}" ; shift 2 ;;
-      --thinking|thinking) SHOW_THINKING="${2:-}" ; shift 2 ;;
+      --thinking|thinking) REASONING_DISPLAY="${2:-}" ; shift 2 ;;
       --effort|effort) REASONING_EFFORT="${2:-}" ; shift 2 ;;
       --memory|memory) MEMORY_STRUCTURE_TYPE="${2:-}" ; shift 2 ;;
       --detect|detect) DETECT_MODE="${2:-}" ; shift 2 ;;
@@ -4436,14 +4450,14 @@ init_core() {
 
   [[ ! -r $BASE_TOOLS ]] && error "Missing '$BASE_TOOLS' file."
 
-  # Disable Tor explicitely for Groq (They hates it the vilains lol)
-  if [[ $BACKEND == "external" && $PROVIDER == "groq" ]]; then
-    USE_TOR=false
-    log_warn "Tor privacy tunnel disabled for Groq."
-  fi
-
   # Call Tor network handler
   [[ $USE_TOR == true ]] && handle_tor
+
+  # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
+  if [[ $BACKEND == "external" && ( $PROVIDER == "groq" || $PROVIDER == "infomaniak" ) ]]; then
+    USE_TOR=false
+    log_warn "Tor privacy tunnel disabled for this provider."
+  fi
 
   # Load API keys only for external backend
   if [[ $BACKEND == "external" && $PROVIDER_API_AUTH == true ]]; then
@@ -4526,6 +4540,9 @@ init_core() {
 # -----------------------------------------------------------------------------
 # Direct Execution Logic
 # -----------------------------------------------------------------------------
+
+# Export project root
+export AIDE_ROOT
 
 # Check required dependencies
 check_deps

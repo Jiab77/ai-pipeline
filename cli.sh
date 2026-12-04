@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.8.4
+# Version: 1.8.5
 # ==============================================================================
 
 # Options
@@ -74,7 +74,7 @@ run_chat() {
   if [[ $IMAGE_ENABLED == true ]]; then
     log_info "Active Image Provider: ${CLR_B_YELLOW}$(to_upper "${IMAGE_PROVIDER:-$PROVIDER}")${ANSI_RESET}"
   else
-    log_info "Image Generation: ${CLR_B_RED}OFF${ANSI_RESET} on ${CLR_B_YELLOW}${provider_upper}${ANSI_RESET} — pollinations fallback"
+    log_info "Image Generation: ${CLR_B_RED}OFF${ANSI_RESET} on ${CLR_B_YELLOW}${provider_upper}${ANSI_RESET} — default fallback"
   fi
   if [[ $VIDEO_ENABLED == true ]]; then
     log_info "Active Video Provider: ${CLR_B_YELLOW}$(to_upper "${VIDEO_PROVIDER:-$PROVIDER}")${ANSI_RESET}"
@@ -96,8 +96,13 @@ run_chat() {
   else
     log_info "Automatic Detection: ${CLR_B_RED}OFF${ANSI_RESET}"
   fi
-  if [[ ! $SHOW_THINKING == "off" ]]; then
-    log_info "Reasoning Display: ${CLR_B_YELLOW}$(to_upper "${SHOW_THINKING}")${ANSI_RESET}"
+  if [[ ! $REASONING_EFFORT == "none" ]]; then
+    log_info "Reasoning Effort: ${CLR_B_YELLOW}$(to_upper "${REASONING_EFFORT}")${ANSI_RESET}"
+  else
+    log_info "Reasoning Effort: ${CLR_B_RED}OFF${ANSI_RESET}"
+  fi
+  if [[ ! $REASONING_DISPLAY == "off" ]]; then
+    log_info "Reasoning Display: ${CLR_B_YELLOW}$(to_upper "${REASONING_DISPLAY}")${ANSI_RESET}"
   else
     log_info "Reasoning Display: ${CLR_B_RED}OFF${ANSI_RESET}"
   fi
@@ -189,10 +194,10 @@ EOF
         if [[ -n $DEBUG ]]; then
           if [[ $DEBUG == true ]]; then
             log_step "Debug mode: ${CLR_B_GREEN}enabled${ANSI_RESET}"
-            touch "$HOME/.debug"
+            # touch "$HOME/.debug"
           else
             log_step "Debug mode: ${CLR_B_YELLOW}disabled${ANSI_RESET}"
-            rm -f "$HOME/.debug"
+            # rm -f "$HOME/.debug"
           fi
         else
           log_warn "Debug mode disabled."
@@ -303,7 +308,7 @@ EOF
         if [[ $img_cap == "true" ]]; then
           log_info "Image generation: ${CLR_B_GREEN}available${ANSI_RESET} on ${CLR_B_YELLOW}${effective_image_provider}${ANSI_RESET}"
         else
-          log_info "Image generation: ${CLR_B_YELLOW}unavailable${ANSI_RESET} on ${CLR_B_YELLOW}${effective_image_provider}${ANSI_RESET} — keyless pollinations fallback"
+          log_info "Image generation: ${CLR_B_YELLOW}unavailable${ANSI_RESET} on ${CLR_B_YELLOW}${effective_image_provider}${ANSI_RESET} — keyless default fallback"
         fi
         log_info "Set image provider with ${CLR_B_YELLOW}/image <provider>${ANSI_RESET}"
       ;;
@@ -510,9 +515,11 @@ EOF
         unset PROVIDER_API_AUTH   # Remove previous provider API auth boolean
         unset PROVIDER_API_ZDR    # Remove previous provider API zdr boolean
         local active_provider="${USER_MSG#"/provider "}"
-        if [[ $active_provider == "groq" ]]; then
+
+        # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
+        if [[ $active_provider == "groq" || $active_provider == "infomaniak" ]]; then
           USE_TOR=false
-          log_warn "Tor privacy tunnel disabled for Groq."
+          log_warn "Tor privacy tunnel disabled for this provider."
         fi
         change_provider "$active_provider"
       ;;
@@ -532,15 +539,15 @@ EOF
         change_model "$USER_MODEL"
       ;;
       "/thinking")
-        log_step "Model reasoning display: ${CLR_B_YELLOW}${SHOW_THINKING}${ANSI_RESET}"
+        log_step "Model reasoning display: ${CLR_B_YELLOW}${REASONING_DISPLAY}${ANSI_RESET}"
         log_info "Toggle model reasoning display with ${CLR_B_YELLOW}/thinking <on|off>${ANSI_RESET}"
       ;;
       "/thinking "*)
         local thinking_value="${USER_MSG#"/thinking "}"
         case $thinking_value in
           on|off)
-            SHOW_THINKING="$thinking_value"
-            log_step "Model reasoning display: ${CLR_B_YELLOW}${SHOW_THINKING}${ANSI_RESET}"
+            REASONING_DISPLAY="$thinking_value"
+            log_step "Model reasoning display: ${CLR_B_YELLOW}${REASONING_DISPLAY}${ANSI_RESET}"
             set_state   # Update new state
           ;;
           *) log_warn "Unknown reasoning display value '${thinking_value}' — supported: on, off" ;;

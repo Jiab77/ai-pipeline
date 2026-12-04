@@ -776,5 +776,160 @@
         "properties": {}
       }
     }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "desktop_start",
+      "description": "Start or report a desktop-control session. The user must approve the portal request. Check desktop_status until the session is ready before sending input. Does not grant permission to act beyond the user's request.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "desktop_status",
+      "description": "Report the current desktop session state and stream dimensions. Does not start a session.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "desktop_actions",
+      "description": "Execute an ordered sequence of desktop inputs in an existing ready session. Confirm the target before acting. Stops on the first error; earlier actions are not rolled back. Never automatically retry an action whose outcome is unknown. Optionally capture the screen after a successful sequence.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "description": "Ordered actions. Each item requires an op and the fields required by that operation.",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": ["move", "relative", "click", "chord", "text", "stroke", "scroll"],
+                  "description": "move: x,y; relative: dx,dy; click: optional button; chord: keys; text: text; stroke: points; scroll: axis, steps."
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Absolute X in the selected stream's logical coordinate space."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Absolute Y in the selected stream's logical coordinate space."
+                },
+                "dx": {
+                  "type": "number",
+                  "minimum": -4096,
+                  "maximum": 4096,
+                  "description": "Relative horizontal pointer movement."
+                },
+                "dy": {
+                  "type": "number",
+                  "minimum": -4096,
+                  "maximum": 4096,
+                  "description": "Relative vertical pointer movement."
+                },
+                "button": {
+                  "type": "integer",
+                  "enum": [272, 273, 274],
+                  "description": "Evdev button: 272 left, 273 right, 274 middle. Defaults to 272."
+                },
+                "keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 536870911
+                  },
+                  "description": "Distinct integer XKB keysyms pressed in order and released in reverse."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Text to type. ASCII control characters and unpaired surrogates are not accepted."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 200,
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "description": "Stroke path as [x,y] pairs in logical coordinates. Uses the left button."
+                },
+                "axis": {
+                  "type": "integer",
+                  "enum": [0, 1],
+                  "description": "Portal scroll axis."
+                },
+                "steps": {
+                  "type": "integer",
+                  "minimum": -20,
+                  "maximum": 20,
+                  "description": "Nonzero number of discrete scroll steps."
+                },
+                "wait_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000,
+                  "description": "Optional pause in milliseconds after this action. Defaults to 0."
+                }
+              },
+              "required": ["op"]
+            }
+          },
+          "capture_after": {
+            "type": "boolean",
+            "description": "Capture a fresh frame after all actions succeed. Defaults to true."
+          }
+        },
+        "required": ["actions"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "desktop_capture",
+      "description": "Capture a fresh frame from an existing ready desktop session. Returns the saved image path and stream dimensions. The image may contain sensitive desktop information.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "desktop_stop",
+      "description": "Request that the current desktop-control session stop. The response acknowledges the request; it does not by itself prove cleanup has completed.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
   }
 ]

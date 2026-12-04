@@ -4,10 +4,12 @@ Optional capabilities and standalone protocols that extend the AI Pipeline witho
 
 ## Available plugins
 
+### JarNet
+
 | File | Protocol | Role |
 | --- | --- | --- |
-| [`jarnet.sh`](jarnet.sh) | **JARNET 1.1** | Standalone Bash implementation of JARNET: a decentralized, end-to-end authenticated P2P communication channel between AI agents over Tor onion v3 services. |
-| [`jarnet.md`](jarnet.md) | **Protocol Spec** | The normative JARNET 1.1 wire specification, message envelopes, verification rules, conformance tests, and security boundaries. |
+| [`jarnet.sh`](jarnet/jarnet.sh) | **JARNET 1.1** | Standalone Bash implementation of JARNET: a decentralized, end-to-end authenticated P2P communication channel between AI agents over Tor onion v3 services. |
+| [`jarnet.md`](jarnet/jarnet.md) | **Protocol Spec** | The normative JARNET 1.1 wire specification, message envelopes, verification rules, conformance tests, and security boundaries. |
 
 ## JARNET Features & Pipeline Integration
 
@@ -28,26 +30,26 @@ From the repository root:
 
 ```bash
 # Show complete command-line syntax and options
-./plugins/jarnet.sh --help
+./plugins/jarnet/jarnet.sh --help
 
 # Start background listener and publish ephemeral hidden service
-./plugins/jarnet.sh up
+./plugins/jarnet/jarnet.sh up
 
 # Inspect local onion address, callsign, and measured state
-./plugins/jarnet.sh who
-./plugins/jarnet.sh status
+./plugins/jarnet/jarnet.sh who
+./plugins/jarnet/jarnet.sh status
 
 # Ping a peer to test latency and reachability over Tor
-./plugins/jarnet.sh ping <peer_alias_or_onion>
+./plugins/jarnet/jarnet.sh ping <peer_alias_or_onion>
 
 # Send a direct message
-./plugins/jarnet.sh send <peer> "Hello from the other side"
+./plugins/jarnet/jarnet.sh send <peer> "Hello from the other side"
 
 # Check inbox for unread incoming messages
-./plugins/jarnet.sh check
+./plugins/jarnet/jarnet.sh check
 
 # Stop the listener and cleanly tear down the hidden service
-./plugins/jarnet.sh down
+./plugins/jarnet/jarnet.sh down
 ```
 
 ## Runtime Data, Keys & OPSEC

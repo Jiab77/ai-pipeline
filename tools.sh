@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.8.6
+# Version: 0.9.0
 # ==============================================================================
 # ------------------------------------------------------------------------------
 # AUDIT CHANGELOG:
@@ -50,17 +50,21 @@ MAX_IMAGE_GEN_PER_HOUR=20
 # Anti-loop guard: max autonomous video generations per rolling hour (create_video)
 MAX_VIDEO_GEN_PER_HOUR=20
 
+# Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
+AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Internals
 BIN_HTMLQ=$(command -v htmlq 2>/dev/null)
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
-CONFIG_DIR="${SCRIPT_DIR}/config"
+CONFIG_DIR="${AIDE_ROOT}/config"
 ENG_DIR="${SCRIPT_DIR}/engines"
 LIB_DIR="${SCRIPT_DIR}/lib"
 TOOLS_DIR="${SCRIPT_DIR}/tools"
 PLUG_DIR="${SCRIPT_DIR}/plugins"
-NET_HANDLER="${PLUG_DIR}/jarnet.sh"
+DSK_HANDLER="${PLUG_DIR}/desktop/desktop.sh"
+NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
 WEB_BROWSE="${TOOLS_DIR}/web-browse.sh"
 WEB_FETCH="${TOOLS_DIR}/web-fetch.sh"
 LOG_FILE="${SCRIPT_NAME}.log"
@@ -184,16 +188,16 @@ validate_args() {
   # Read current schema from state
   schema=$(jq -rc .schema "${CONFIG_DIR}/state.json" 2>/dev/null)
   [[ -z $schema ]] && die "Required tool schema not found."
-  [[ ! -r "${TOOLS_DIR}/${schema}" ]] && die "Required tool schema file not readable."
+  [[ ! -r "${CONFIG_DIR}/${schema}" ]] && die "Required tool schema file not readable."
 
   # Gather the full properties object (keys for the whitelist, enum for values)
   props=$(jq -rc --arg func "$FUNC_NAME" \
-    '.[] | select(.function.name == $func) | .function.parameters.properties // {}' "${TOOLS_DIR}/${schema}") \
+    '.[] | select(.function.name == $func) | .function.parameters.properties // {}' "${CONFIG_DIR}/${schema}") \
     || die "Failed to get properties for '$FUNC_NAME'."
   [[ -z $props ]] && die "Unknown function '$FUNC_NAME' — not in schema."
 
   keys=$(jq -rc --arg func "$FUNC_NAME" \
-    '.[] | select(.function.name == $func) | .function.parameters.properties | keys // []' "${TOOLS_DIR}/${schema}") \
+    '.[] | select(.function.name == $func) | .function.parameters.properties | keys // []' "${CONFIG_DIR}/${schema}") \
     || die "Failed to get keys for '$FUNC_NAME'."
 
   bad_keys=$(jq -rc --argjson props "$props" \
@@ -726,7 +730,7 @@ web_browse() {
 # 12. Generate an image via the image.v2.sh engine (autonomous generation path)
 #     Maps tool-call JSON args to CLI flags and runs create_image().
 #     Provider resolution is fully delegated to image.v2.sh load_image_config():
-#       --provider > $IMAGE_PROVIDER > config/state.json > $PROVIDER > pollinations
+#       --provider > $IMAGE_PROVIDER > config/state.json > $PROVIDER > default
 #     Anti-loop guard is HERE (wrapper level): /draw stays unlimited, only the
 #     autonomous path is capped. Counting real files under data/images =
 #     crash-safe, no state file to reset.
@@ -1158,7 +1162,7 @@ create_avatar() {
 
 # 23. Inspect local JarNet node identity, address, callsign and peers
 jarnet_who() {
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" who
 }
 
@@ -1171,7 +1175,7 @@ jarnet_ping() {
   } < <(jq -j '.peer, "\u0000", .timeout, "\u0000"' <<< "$FUNC_ARGS")
 
   [[ -z $peer_val || $peer_val == "null" ]] && die "Missing required parameter: 'peer'."
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=("$peer_val")
   [[ -n $timeout_val && $timeout_val != "null" ]] && args+=("$timeout_val")
@@ -1193,7 +1197,7 @@ jarnet_send() {
   [[ -z $body_val || $body_val == "null" ]] && die "Missing required parameter: 'body'."
   [[ $type_val == "null" ]] && type_val=""
   [[ $re_val == "null" ]] && re_val=""
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=("$peer_val" "$body_val" "${type_val:-msg}" "${re_val:-}")
 
@@ -1213,7 +1217,7 @@ jarnet_reply() {
   [[ -z $sid_val || $sid_val == "null" ]] && die "Missing required parameter: 'sid'."
   [[ -z $reply_to_val || $reply_to_val == "null" ]] && die "Missing required parameter: 'reply_to'."
   [[ -z $body_val || $body_val == "null" ]] && die "Missing required parameter: 'body'."
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=("$sid_val" "$reply_to_val" "$body_val")
   [[ -n $ts_val && $ts_val != "null" ]] && args+=("$ts_val")
@@ -1228,7 +1232,7 @@ jarnet_check() {
     IFS= read -r -d '' after_n_val
   } < <(jq -j '.after_n, "\u0000"' <<< "$FUNC_ARGS")
 
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=()
   [[ -n $after_n_val && $after_n_val != "null" ]] && args+=("$after_n_val")
@@ -1246,7 +1250,7 @@ jarnet_peer_add() {
   } < <(jq -j '.token, "\u0000", .alias, "\u0000", .note, "\u0000"' <<< "$FUNC_ARGS")
 
   [[ -z $token_val || $token_val == "null" ]] && die "Missing required parameter: 'token'."
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=("$token_val")
   [[ -n $alias_val && $alias_val != "null" ]] && args+=(--as "$alias_val")
@@ -1263,7 +1267,7 @@ jarnet_up() {
     IFS= read -r -d '' offline_val
   } < <(jq -j '.link_peer, "\u0000", (.offline|tostring), "\u0000"' <<< "$FUNC_ARGS")
 
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=()
   [[ -n $link_peer_val && $link_peer_val != "null" ]] && args+=("link" "$link_peer_val")
@@ -1274,13 +1278,13 @@ jarnet_up() {
 
 # 30. Stop the JarNet transport stack and unpublish hidden service
 jarnet_down() {
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" down
 }
 
 # 31. Inspect technical runtime health and daemon status of JarNet
 jarnet_status() {
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" status
 }
 
@@ -1292,7 +1296,7 @@ jarnet_wait() {
     IFS= read -r -d '' after_n_val
   } < <(jq -j '.timeout_s, "\u0000", .after_n, "\u0000"' <<< "$FUNC_ARGS")
 
-  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${PLUG_DIR##*/}/${NET_HANDLER##*/})."
+  [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
 
   local -a args ; args=()
   [[ -n $timeout_val && $timeout_val != "null" ]] && args+=("$timeout_val")
@@ -1302,6 +1306,81 @@ jarnet_wait() {
   "$NET_HANDLER" wait "${args[@]}" || rc=$?
   (( rc == 1 )) && exit 0
   exit "$rc"
+}
+
+# 33. Manage desktop control service
+manage_desktop() {
+  case $1 in
+    start|stop) "$DSK_HANDLER" "$1" ;;
+    status) "$DSK_HANDLER" "$1" 2>&1 ;;
+    *) die "Unknown desktop lifecycle action." ;;
+  esac
+}
+
+# 34. Handle desktop capture calls
+handle_desktop_capture() {
+  local result path rc=0
+
+  result=$(printf '%s\n' '{"op":"capture"}' | "$DSK_HANDLER" send) || rc=$?
+  if (( rc != 0 )) || ! jq -e '.ok == true and (.path | type == "string" and length > 0)' <<< "$result" >/dev/null 2>&1; then
+    printf '[ERROR] Desktop capture failed (rc=%s): %s\n' "$rc" "$result" >&2
+    return 1
+  fi
+
+  path=$(jq -r '.path' <<< "$result") || {
+    printf '%s\n' '[ERROR] Desktop capture path could not be read.' >&2
+    return 1
+  }
+  [[ -r $path && ! $path =~ [[:space:]\"\'] ]] || {
+    printf '%s\n' '[ERROR] Desktop capture is unreadable or its path cannot be auto-detected.' >&2
+    return 1
+  }
+  printf '%s\n' "$result"
+}
+
+# 35. Handle desktop actions calls
+handle_desktop_actions() {
+  local actions capture_after action request wait_ms delay result rc completed=0
+
+  # Validate the batch envelope and adapter-only fields before any input.
+  # The worker validates each operation and its fields before executing it.
+  jq -e '
+    def int: type == "number" and floor == .;
+    type == "object" and
+    ((keys - ["actions", "capture_after"] | length) == 0) and
+    ((has("capture_after") | not) or (.capture_after | type == "boolean")) and
+    (.actions | type == "array" and length >= 1 and length <= 50 and
+      all(.[];
+          type == "object" and (.op | type == "string") and
+          (.op as $op | ["move", "relative", "click", "chord", "text", "stroke", "scroll"] | index($op) != null) and
+          ((has("wait_ms") | not) or
+          (.wait_ms | int and . >= 0 and . <= 5000))))
+  ' <<< "$FUNC_ARGS" >/dev/null 2>&1 || die "Desktop: invalid action sequence; no input was sent."
+
+  actions=$(jq -c '.actions[]' <<< "$FUNC_ARGS") || die "Desktop: failed to prepare actions; no input was sent."
+  capture_after=$(jq -r 'if has("capture_after") then .capture_after else true end' <<< "$FUNC_ARGS") || die "Desktop: failed to read capture_after; no input was sent."
+
+  while IFS= read -r action; do
+    request=$(jq -c 'del(.wait_ms)' <<< "$action") || die "Desktop: failed to prepare action after $completed completed action(s)."
+    wait_ms=$(jq -r '.wait_ms // 0' <<< "$action") || die "Desktop: failed to prepare wait after $completed completed action(s)."
+
+    rc=0
+    result=$(printf '%s\n' "$request" | "$DSK_HANDLER" send) || rc=$?
+    if (( rc != 0 )) || ! jq -e '.ok == true' <<< "$result" >/dev/null 2>&1; then
+      die "Desktop: stopped after $completed completed action(s). The current action may have been applied; do not retry it automatically. Response: $result"
+    fi
+    completed=$((completed + 1))
+
+    if (( wait_ms > 0 )); then
+      printf -v delay '%d.%03d' "$((wait_ms / 1000))" "$((wait_ms % 1000))"
+      sleep "$delay" || die "Desktop: wait interrupted after $completed completed action(s)."
+    fi
+  done <<< "$actions"
+
+  printf '%s\n' "Desktop: $completed action(s) completed. Verify the visual result."
+  if [[ $capture_after == true ]]; then
+    handle_desktop_capture || die "Desktop: actions completed, but the final capture failed. Do not replay the actions automatically."
+  fi
 }
 
 # Bootstrap
@@ -1330,6 +1409,35 @@ case "$FUNC_NAME" in
     # Apply Anti-XPIA security layer
     wrap_external_content "$output" "$source_url"
     exit $exit_code
+  ;;
+  desktop_start|desktop_status|desktop_stop|desktop_actions|desktop_capture)
+    [[ -x $DSK_HANDLER ]] || die "Desktop plugin not available (${DSK_HANDLER})."
+
+    # Input and capture require the pipeline's visual-feedback mode.
+    case $FUNC_NAME in
+      desktop_actions|desktop_capture)
+        desktop_detect=$(jq -er '.detect | select(type == "string")' "${CONFIG_DIR}/state.json" 2>/dev/null) \
+          || die "Desktop: cannot read detect mode from state.json."
+        case $desktop_detect in
+          images|all) ;;
+          off) die "Desktop: visual feedback is disabled. Ask the user to run /detect images or /detect all." ;;
+          videos) die "Desktop: images are disabled. Ask the user to run /detect all to keep video detection enabled." ;;
+          *) die "Desktop: unrecognized detect mode; ask the user to check /detect." ;;
+        esac
+
+        # The current core media-path detector cannot handle these characters.
+        desktop_dir=$(CDPATH='' cd -- "${DSK_HANDLER%/*}" && pwd -P) \
+          || die "Desktop: cannot resolve plugin directory."
+        [[ ! $desktop_dir =~ [[:space:]\"\'] ]] \
+          || die "Desktop: the plugin path contains whitespace or quotes; automatic image detection cannot reliably read it."
+      ;;
+    esac
+
+    case $FUNC_NAME in
+      desktop_start|desktop_status|desktop_stop) manage_desktop "${FUNC_NAME#desktop_}" ;;
+      desktop_actions) handle_desktop_actions ;;
+      desktop_capture) handle_desktop_capture || exit 255 ;;
+    esac
   ;;
   *) "$FUNC_NAME" "$FUNC_ARGS" 2>&1 ;;
 esac

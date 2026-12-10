@@ -1,27 +1,93 @@
 {
-  "LiquidAI/LFM2.5-8B-A1B-GGUF": {
-    "temperature": 0.2,
-    "top_k": 80,
-    "repetition_penalty": 1.05
+  "LiquidAI/LFM2-350M-Extract-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2-350M-Extract-GGUF"
+  },
+  "LiquidAI/LFM2-1.2B-Extract-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2-1.2B-Extract-GGUF"
+  },
+  "LiquidAI/LFM2-1.2B-RAG-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2-1.2B-RAG-GGUF"
+  },
+  "LiquidAI/LFM2-1.2B-Tool-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2-1.2B-Tool-GGUF"
+  },
+  "LiquidAI/LFM2-2.6B-Transcript-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2-2.6B-Transcript-GGUF"
+  },
+  "LiquidAI/LFM2.5-Embedding-350M-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M-GGUF"
   },
   "LiquidAI/LFM2.5-1.2B-Thinking-GGUF": {
-    "temperature": 0.1,
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF",
+    "temperature": 0.05,
     "top_k": 50,
     "repetition_penalty": 1.05
   },
   "LiquidAI/LFM2.5-1.2B-Instruct-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
     "temperature": 0.1,
     "top_k": 50,
     "repetition_penalty": 1.05
   },
+  "LiquidAI/LFM2.5-Audio-1.5B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B-GGUF"
+  },
+  "LiquidAI/LFM2.5-VL-1.6B-Extract-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-VL-1.6B-Extract-GGUF"
+  },
   "LiquidAI/LFM2.5-VL-1.6B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-VL-1.6B-GGUF",
     "temperature": 0.1,
     "min_p": 0.15,
     "repetition_penalty": 1.05
   },
+  "LiquidAI/LFM2.5-8B-A1B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF",
+    "temperature": 0.2,
+    "top_k": 80,
+    "repetition_penalty": 1.05
+  },
+  "LiquidAI/LFM3-1.7B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF",
+    "temperature": 0.1,
+    "top_k": 50,
+    "repetition_penalty": 1.1
+  },
+  "LiquidAI/LFM3-Audio-2B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF",
+    "temperature": 0,
+    "audio_temperature": 1.0,
+    "audio_top_k": 128,
+    "repetition_penalty": 1.1
+  },
+  "LiquidAI/LFM3-VL-2B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF",
+    "temperature": 0.1,
+    "top_k": 50,
+    "top_p": 1.0,
+    "min_p": 0.0,
+    "repetition_penalty": 1.1
+  },
+  "LiquidAI/LFM3-Omni-2B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF",
+    "temperature": 0,
+    "audio_temperature": 0.4,
+    "audio_repetition_penalty": 1.2
+  },
+  "LiquidAI/d1-Omni-2B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/d1-Omni-2B-GGUF",
+    "batch_size": 8192,
+    "url": "v1/systemone"
+  },
+  "LiquidAI/d1-2B-GGUF": {
+    "card": "https://huggingface.co/LiquidAI/d1-2B-GGUF",
+    "batch_size": 8192,
+    "url": "v1/systemone"
+  },
   "ggml-org/Ministral-3-3B-Reasoning-2512-GGUF": {
-    "temperature": 0.3,
-    "top_k": 40,
+    "card": "https://huggingface.co/ggml-org/Ministral-3-3B-Reasoning-2512-GGUF",
+    "temperature": 0.7,
+    "top_p": 0.95,
     "repetition_penalty": 1.0
   },
   "default": {

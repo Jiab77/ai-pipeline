@@ -2,11 +2,13 @@
   "local": {
     "name": "Local System",
     "status": "stable",
+    "auth": false,
+    "tor": false,
     "default": {
       "memory": "index",
-      "model": "LiquidAI/LFM2.5-1.2B-Thinking-GGUF",
+      "model": "LiquidAI/LFM3-1.7B-GGUF",
       "max_tokens": 16384,
-      "vision": false,
+      "vision": true,
       "image": false,
       "edit": false,
       "video": false,
@@ -31,10 +33,12 @@
   "anthropic": {
     "name": "Anthropic",
     "status": "experimental",
+    "auth": true,
+    "tor": true,
     "api": "https://platform.claude.com/docs/en/api/messages/create",
     "url": "https://api.anthropic.com/v1/messages",
+    "claude_url": "https://api.anthropic.com",
     "models": "https://api.anthropic.com/v1/models",
-    "auth": true,
     "keys": "https://platform.claude.com/settings/keys",
     "docs": {
       "base": "https://platform.claude.com/docs",
@@ -65,10 +69,11 @@
   "cyberneurova": {
     "name": "CyberNeurova",
     "status": "experimental",
+    "auth": true,
+    "tor": true,
     "api": "https://cyberneurova.com/api",
     "url": "https://openroute.cyberneurova.com/v1/chat/completions",
     "models": "https://openroute.cyberneurova.com/v1/models",
-    "auth": true,
     "keys": "https://openroute.cyberneurova.com/account/keys",
     "docs": {
       "base": "https://cyberneurova.com/docs",
@@ -111,9 +116,11 @@
   "deepseek": {
     "name": "DeepSeek",
     "status": "stable",
-    "url": "https://api.deepseek.com/chat/completions",
-    "models": "https://api.deepseek.com/models",
     "auth": true,
+    "tor": true,
+    "url": "https://api.deepseek.com/chat/completions",
+    "claude_url": "https://api.deepseek.com/anthropic",
+    "models": "https://api.deepseek.com/models",
     "keys": "https://platform.deepseek.com/api_keys",
     "docs": {
       "base": "https://api-docs.deepseek.com/",
@@ -138,10 +145,11 @@
   "groq": {
     "name": "Groq",
     "status": "stable",
+    "auth": true,
+    "tor": false,
     "api": "https://console.groq.com/docs/api-reference",
     "url": "https://api.groq.com/openai/v1/chat/completions",
     "models": "https://api.groq.com/openai/v1/models",
-    "auth": true,
     "keys": "https://console.groq.com/keys",
     "docs": {
       "base": "https://console.groq.com/docs",
@@ -178,11 +186,12 @@
   "huggingface": {
     "name": "Hugging Face",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://huggingface.co/docs/inference-providers/providers/hf-inference",
     "url": "https://router.huggingface.co/v1/chat/completions",
     "models": "https://router.huggingface.co/v1/models",
     "inference": "https://huggingface.co/api/models?inference_provider=hf-inference",
-    "auth": true,
     "keys": "https://huggingface.co/settings/tokens",
     "docs": {
       "base": "https://huggingface.co/docs",
@@ -234,9 +243,11 @@
   "kimi": {
     "name": "Moonshot AI",
     "status": "stable",
-    "url": "https://api.moonshot.ai/v1/chat/completions",
-    "models": "https://api.moonshot.ai/v1/models",
     "auth": true,
+    "tor": true,
+    "url": "https://api.moonshot.ai/v1/chat/completions",
+    "claude_url": "https://api.moonshot.ai/anthropic",
+    "models": "https://api.moonshot.ai/v1/models",
     "keys": "https://platform.kimi.ai/console/api-keys",
     "docs": {
       "base": "https://platform.moonshot.ai/docs",
@@ -257,13 +268,71 @@
       "zdr": false
     }
   },
+  "liquid": {
+    "name": "Liquid AI",
+    "status": "experimental",
+    "auth": true,
+    "tor": false,
+    "api": "https://docs.liquid.ai/api/reference/overview",
+    "url": "https://api.liquid.ai/openai/v1/chat/completions",
+    "models": "https://api.liquid.ai/openai/v1/models",
+    "keys": "https://console.liquid.ai/dashboard/api-keys",
+    "docs": {
+      "base": "https://docs.liquid.ai/api",
+      "intro": "/quickstart",
+      "models": "/models",
+      "files": "/reference/files/list-files",
+      "routing": [
+        "/guides/decisions",
+        "/reference/decision-models/list-decision-models"
+      ],
+      "chat": "/guides/text-generation",
+      "voice": "/guides/audio",
+      "vision": "/guides/vision"
+    },
+    "default": {
+      "memory": "index",
+      "model": "lfm3-1.7b",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": true
+    },
+    "voice": {
+      "tts": {
+        "endpoint": "https://api.liquid.ai/openai/v1/chat/completions",
+        "default": "lfm3-audio-2b",
+        "models": [
+          "lfm3-audio-2b",
+          "lfm3-omni-2b"
+        ],
+        "voices": {
+          "male": "onyx",
+          "female": "nova",
+          "neutral": "alloy"
+        }
+      },
+      "stt": {
+        "endpoint": "https://api.liquid.ai/openai/v1/chat/completions",
+        "default": "lfm3-audio-2b",
+        "models": [
+          "lfm3-audio-2b",
+          "lfm3-omni-2b"
+        ]
+      }
+    }
+  },
   "mammouth": {
     "name": "Mammouth AI",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://info.mammouth.ai/docs/api-quick-start/",
     "url": "https://api.mammouth.ai/v1/chat/completions",
     "models": "https://api.mammouth.ai/public/models",
-    "auth": true,
     "keys": "https://mammouth.ai/app/account/settings/api",
     "docs": {
       "base": "https://info.mammouth.ai/docs",
@@ -299,10 +368,11 @@
   "openai": {
     "name": "OpenAI",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://developers.openai.com/api/reference/overview",
     "url": "https://api.openai.com/v1/responses",
     "models": "https://api.openai.com/v1/models",
-    "auth": true,
     "keys": "https://platform.openai.com/api-keys",
     "docs": {
       "base": "https://developers.openai.com/api/docs",
@@ -382,10 +452,12 @@
   "openrouter": {
     "name": "OpenRouter",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://openrouter.ai/docs/api_reference/overview",
     "url": "https://openrouter.ai/api/v1/chat/completions",
+    "claude_url": "https://openrouter.ai/api",
     "models": "https://openrouter.ai/api/v1/models",
-    "auth": true,
     "keys": "https://openrouter.ai/keys",
     "docs": {
       "base": "https://openrouter.ai/docs",
@@ -443,10 +515,12 @@
   "openrouter_free": {
     "name": "OpenRouter (Free)",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://openrouter.ai/docs/api_reference/overview",
     "url": "https://openrouter.ai/api/v1/chat/completions",
+    "claude_url": "https://openrouter.ai/api",
     "models": "https://openrouter.ai/api/v1/models",
-    "auth": true,
     "keys": "https://openrouter.ai/keys",
     "docs": {
       "base": "https://openrouter.ai/docs",
@@ -476,11 +550,12 @@
   },
   "venice": {
     "name": "Venice AI",
-    "status": "experimental",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://docs.venice.ai/api-reference/api-spec",
     "url": "https://api.venice.ai/api/v1/chat/completions",
     "models": "https://api.venice.ai/api/v1/models",
-    "auth": true,
     "keys": "https://venice.ai/settings/api",
     "docs": {
       "base": "https://docs.venice.ai",
@@ -549,10 +624,12 @@
   "vercel": {
     "name": "Vercel AI Gateway",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api",
     "url": "https://ai-gateway.vercel.sh/v1/chat/completions",
+    "claude_url": "https://ai-gateway.vercel.sh/claude-code",
     "models": "https://ai-gateway.vercel.sh/v1/models",
-    "auth": true,
     "keys": "https://vercel.com/docs/ai-gateway",
     "docs": {
       "base": "https://vercel.com/docs/ai-gateway",
@@ -613,10 +690,12 @@
   "vercel_free": {
     "name": "Vercel AI Gateway (Free)",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api",
     "url": "https://ai-gateway.vercel.sh/v1/chat/completions",
+    "claude_url": "https://ai-gateway.vercel.sh/claude-code",
     "models": "https://ai-gateway.vercel.sh/v1/models",
-    "auth": true,
     "keys": "https://vercel.com/docs/ai-gateway",
     "docs": {
       "base": "https://vercel.com/docs/ai-gateway",
@@ -646,10 +725,11 @@
   "xai": {
     "name": "X.AI (Grok API)",
     "status": "experimental",
+    "auth": true,
+    "tor": true,
     "api": "https://docs.x.ai/developers/rest-api-reference/inference",
     "url": "https://api.x.ai/v1/responses",
     "models": "https://api.x.ai/v1/models",
-    "auth": true,
     "keys": "https://console.x.ai/team/default/api-keys",
     "docs": {
       "base": "https://docs.x.ai",
@@ -731,10 +811,12 @@
   "zai_plan": {
     "name": "Z.AI (Coding Plan)",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://docs.z.ai/api-reference/introduction",
     "url": "https://api.z.ai/api/coding/paas/v4/chat/completions",
+    "claude_url": "https://api.z.ai/api/anthropic",
     "models": "https://api.z.ai/api/coding/paas/v4/models",
-    "auth": true,
     "keys": "https://z.ai/manage-apikey/apikey-list",
     "docs": {
       "base": "https://docs.z.ai",
@@ -744,7 +826,7 @@
     },
     "default": {
       "memory": "index",
-      "model": "glm-5.3-flash",
+      "model": "glm-5.4",
       "vision": true,
       "image": false,
       "edit": false,
@@ -757,10 +839,11 @@
   "zai": {
     "name": "Z.AI (API)",
     "status": "stable",
+    "auth": true,
+    "tor": true,
     "api": "https://docs.z.ai/guides/develop/http/introduction",
     "url": "https://api.z.ai/api/paas/v4/chat/completions",
     "models": "https://api.z.ai/api/paas/v4/models",
-    "auth": true,
     "keys": "https://z.ai/manage-apikey/apikey-list",
     "docs": {
       "base": "https://docs.z.ai",
@@ -774,7 +857,7 @@
     },
     "default": {
       "memory": "index",
-      "model": "glm-5.3-flashx",
+      "model": "glm-5.4",
       "vision": true,
       "image": true,
       "edit": false,

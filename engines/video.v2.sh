@@ -9,7 +9,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.2.1
+# Version: 0.2.2
 #
 # Contract:
 #   generate_video — text (or image) -> MP4
@@ -33,6 +33,9 @@
 #     downloads WITHOUT resubmitting.
 #   - A signed media URL never receives the provider key.
 # ==============================================================================
+
+# Options
+[[ -e $HOME/.debug ]] && set -x
 
 # core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
 # this engine still gets the shared plumbing: load it once, lazily.
@@ -568,8 +571,9 @@ video_v2_save_job() {
 
 video_v2_valid_media() {
   [[ -s $1 ]] || return 1
-  ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$1" 2>/dev/null | grep -qx video || return 1
-  ffprobe -v error -show_entries format=format_name -of csv=p=0 "$1" 2>/dev/null | grep -q mp4
+  grep -qx video < <(ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$1" 2>/dev/null) \
+    || { video_v2_error 'Input contains no readable video stream.'; return 1; }
+  grep -q mp4 < <(ffprobe -v error -show_entries format=format_name -of csv=p=0 "$1" 2>/dev/null)
 }
 
 video_v2_finish() {
@@ -743,7 +747,7 @@ video_v2_poll() {
 # ── Entry point ─────────────────────────────────────────────────────────────
 
 generate_video() (
-  set +x
+  # set +x
   set -o pipefail
   umask 077
 

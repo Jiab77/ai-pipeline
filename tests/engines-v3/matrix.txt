@@ -1,0 +1,49 @@
+# provider  capability  expected-rc  [ENV=VALUE ...]  [-- extra engine args]
+# Capabilities: tts stt t2i i2i t2v i2v. Runs offline (fakecurl), needs keys/.
+venice       tts  0
+venice       stt  0
+venice       t2i  0
+venice       i2i  0
+venice       t2v  0
+venice       i2v  0
+zai          stt  0
+zai          t2i  0
+zai          t2v  0
+zai          i2v  0
+liquid       tts  0
+liquid       stt  0
+groq         tts  0  EV3T_MODEL=canopylabs/orpheus-v1-english
+groq         stt  0
+openai       tts  0
+openai       stt  0
+openai       t2i  0
+openai       i2i  0
+openai       t2i  0  -- --model gpt-6-astra
+openrouter   tts  0
+openrouter   stt  0
+openrouter   t2i  0
+openrouter   i2i  0
+openrouter   t2v  0
+openrouter   i2v  0
+vercel       tts  0
+vercel       stt  0
+vercel       t2i  0  EV3T_MODEL=openai/gpt-image-2 EV3T_TYPE=image
+vercel       i2i  0  EV3T_MODEL=openai/gpt-image-2 EV3T_TYPE=image
+vercel       t2v  0  EV3T_MODEL=google/veo-test EV3T_TYPE=video
+vercel       i2v  0  EV3T_MODEL=google/veo-test EV3T_TYPE=video -- --image https://example.org/source.png
+huggingface  stt  0  EV3T_ARRAY=1 EV3T_MODEL=acme/test-model
+huggingface  t2i  0  EV3T_ARRAY=1 EV3T_MODEL=acme/test-model
+huggingface  t2v  0  EV3T_ARRAY=1 EV3T_MODEL=acme/test-model EV3T_HFTASK=text-to-video
+huggingface  i2v  0  EV3T_ARRAY=1 EV3T_MODEL=acme/test-model EV3T_HFTASK=image-to-video
+mammouth     t2i  0
+mammouth     i2i  0
+# cyberneurova: media through the legacy api.cyberneurova.ai, as in v2 (until the switchover)
+cyberneurova t2i  0
+cyberneurova t2v  0
+infomaniak   t2i  0  -- --dry-run
+xai          tts  0  -- --dry-run
+xai          stt  0  -- --dry-run
+xai          t2i  0  -- --dry-run
+xai          i2i  0  -- --dry-run
+xai          t2v  0  -- --dry-run
+xai          i2v  0  -- --dry-run

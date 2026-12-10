@@ -7,8 +7,8 @@
 # reasoning display, and composition of the core and media engines.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 1.8.5
+# Collaborators: Jarvis / Claude
+# Version: 1.8.6
 # ==============================================================================
 
 # Options
@@ -92,22 +92,18 @@ run_chat() {
     log_info "Speech Capture: ${CLR_B_RED}OFF${ANSI_RESET} on ${CLR_B_YELLOW}${provider_upper}${ANSI_RESET} — no fallback"
   fi
   if [[ ! $DETECT_MODE == "off" ]]; then
-    log_info "Automatic Detection: ${CLR_B_YELLOW}$(to_upper "${DETECT_MODE}")${ANSI_RESET}"
+    log_info "Automatic Detection: ${CLR_B_YELLOW}$(to_upper "$DETECT_MODE")${ANSI_RESET}"
   else
     log_info "Automatic Detection: ${CLR_B_RED}OFF${ANSI_RESET}"
   fi
-  if [[ ! $REASONING_EFFORT == "none" ]]; then
-    log_info "Reasoning Effort: ${CLR_B_YELLOW}$(to_upper "${REASONING_EFFORT}")${ANSI_RESET}"
-  else
-    log_info "Reasoning Effort: ${CLR_B_RED}OFF${ANSI_RESET}"
-  fi
+  log_info "Reasoning Effort: $(describe_effort)"
   if [[ ! $REASONING_DISPLAY == "off" ]]; then
-    log_info "Reasoning Display: ${CLR_B_YELLOW}$(to_upper "${REASONING_DISPLAY}")${ANSI_RESET}"
+    log_info "Reasoning Display: ${CLR_B_YELLOW}$(to_upper "$REASONING_DISPLAY")${ANSI_RESET}"
   else
     log_info "Reasoning Display: ${CLR_B_RED}OFF${ANSI_RESET}"
   fi
   if [[ ! $RUN_MODE == "chat" ]]; then
-    log_info "Working Mode: ${CLR_B_YELLOW}$(to_upper "${RUN_MODE}")${ANSI_RESET}"
+    log_info "Working Mode: ${CLR_B_YELLOW}$(to_upper "$RUN_MODE")${ANSI_RESET}"
   fi
   log_info "Memory Structure: ${CLR_B_YELLOW}$(to_upper "$(get_memory_structure)")${ANSI_RESET}"
 
@@ -120,6 +116,7 @@ run_chat() {
     bind '"\ev": "\C-x\C-v"' 2>/dev/null
     bind -x '"\C-x\C-s": voice_replay_last_audio' 2>/dev/null
     bind '"\es": "\C-x\C-s"' 2>/dev/null
+    bind 'set enable-bracketed-paste on' 2>/dev/null    # Allow multi-lines copy/pasting (normally :P)
   fi
 
   # Custom user prompt
@@ -362,7 +359,6 @@ EOF
       ;;
       "/voice "*)
         local voice_value="${USER_MSG#"/voice "}"
-        # TODO: Add missing logic for 'local'
         if [[ $voice_value == "off" || $voice_value == "OFF" ]]; then
           unset VOICE_PROVIDER
           VOICE_ENABLED=false
@@ -400,7 +396,6 @@ EOF
       ;;
       "/speech "*)
         local speech_value="${USER_MSG#"/speech "}"
-        # TODO: Add missing logic for 'local'
         if [[ $speech_value == "off" || $speech_value == "OFF" ]]; then
           unset SPEECH_PROVIDER
           SPEECH_ENABLED=false
@@ -516,11 +511,7 @@ EOF
         unset PROVIDER_API_ZDR    # Remove previous provider API zdr boolean
         local active_provider="${USER_MSG#"/provider "}"
 
-        # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
-        if [[ $active_provider == "groq" || $active_provider == "infomaniak" ]]; then
-          USE_TOR=false
-          log_warn "Tor privacy tunnel disabled for this provider."
-        fi
+        # Tor routing follows the provider's own "tor" field (see change_provider)
         change_provider "$active_provider"
       ;;
       "/model")
@@ -555,17 +546,22 @@ EOF
       ;;
       "/effort")
         if [[ -n $REASONING_EFFORT ]]; then
-          log_step "Current reasoning effort: ${CLR_B_YELLOW}${REASONING_EFFORT}${ANSI_RESET}"
+          log_step "Current reasoning effort: $(describe_effort)"
         else
           log_step "No model reasoning effort defined.${ANSI_RESET}"
         fi
-        log_info "Set new model reasoning effort with ${CLR_B_YELLOW}/effort <level>${ANSI_RESET}"
+        log_info "Set new model reasoning effort with ${CLR_B_YELLOW}/effort <level>${ANSI_RESET} (${REASONING_EFFORT_LEVELS[*]})"
       ;;
       "/effort "*)
-        unset REASONING_EFFORT    # Remove initially defined reasoning effort
-        local active_effort="${USER_MSG#"/effort "}" ; REASONING_EFFORT="$active_effort"
-        log_step "New active model reasoning effort: ${CLR_B_YELLOW}${active_effort}${ANSI_RESET}"
-        set_state   # Update new state
+        local active_effort="${USER_MSG#"/effort "}"
+        if is_valid_effort "$active_effort"; then
+          unset REASONING_EFFORT    # Remove initially defined reasoning effort
+          REASONING_EFFORT="$active_effort"
+          log_step "New active model reasoning effort: $(describe_effort)"
+          set_state   # Update new state
+        else
+          log_warn "Unknown reasoning effort '${active_effort}' — supported: ${REASONING_EFFORT_LEVELS[*]}"
+        fi
       ;;
       "/memory")
         if [[ -n $MEMORY_STRUCTURE_TYPE ]]; then
@@ -596,8 +592,10 @@ EOF
         local launch_args="${USER_MSG#"/launch "}"
         local user_app ; user_app=$(cut -d " " -f1 <<< "$launch_args")
         local user_path ; user_path=$(cut -d " " -f2 <<< "$launch_args")
-        [[ $user_path == "$user_app" ]] && user_path=$(pwd)
-        launch_ext_app "$user_app" "$user_path"   # Does the app should exit here?
+        [[ $user_path == "$user_app" ]] && user_path="$PWD"
+        # shellcheck disable=SC2088  # matching a literal tilde typed by the user
+        [[ $user_path == "~" || $user_path == "~/"* ]] && user_path="${HOME}${user_path#"~"}"
+        launch_ext_app "$user_app" "$user_path"   # Runs as a child, the chat resumes when it exits
       ;;
       "/load") log_warn "Missing command arguments. Usage: /load <file>" ;;
       "/load "*)
@@ -671,7 +669,7 @@ EOF
         migrate_key_chest "$arg"
       ;;
       "/quit"|"/exit"|"/bye") break ;;
-      *)
+      *$'\n'*)  # Pasted block (several lines): a message, never a slash command
         LAST_USER_MSG="$USER_MSG" ; send_message "$USER_MSG"
       ;;
     esac

@@ -14,6 +14,7 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 | [`gimp.md`](gimp.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |
 | [`jarnet.md`](jarnet.md) | Sovereign Networking | Complete operational handbook for **JarNet**, an autonomous, decentralized Agent-to-Agent (A2A) protocol over Tor Onion Services. |
 | [`goaccess.md`](goaccess.md) | Web Log Analysis | Practical handbook for **GoAccess**: log formats, terminal and structured reports, metric interpretation, persistence, and privacy-aware operation. |
+<!-- | [`trading.md`](trading.md) | Trading | Interview that turns a human's intent into a validated `trading.json`, plan format, core risk rules and operation of the **trading** plugin (Binance, Hyperliquid). Ships no strategy. | -->
 
 ---
 

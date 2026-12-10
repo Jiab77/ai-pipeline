@@ -7,8 +7,8 @@
 # tool-calling loops, persistent memory integration, and shared helpers.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 1.10.0
+# Collaborators: Jarvis / Claude
+# Version: 1.11.0
 # ==============================================================================
 
 # Idempotent sourcing guard — allow safe re-sourcing (composition root pattern)
@@ -34,6 +34,7 @@ BACKEND="${BACKEND:-external}"
 # Providers
 PROVIDER="${PROVIDER:-openrouter_free}"
 PROVIDER_API_KEY=""
+PROVIDER_KEY_OWNER=""   # Provider whose keyring key is cached in PROVIDER_API_KEY (empty = no cache)
 
 # Memory
 MEMORY_TYPE="${MEMORY_TYPE:-markdown}"
@@ -42,30 +43,32 @@ MEMORY_SECTION_KB="${MEMORY_SECTION_KB:-128}"
 HEARTBEAT_THRESHOLD=15
 
 # Settings
-DETECT_MODE="${DETECT_MODE:-off}"                   # Visual feedback auto-detection (images|videos|all|off)
-REASONING_EFFORT="${REASONING_EFFORT:-low}"         # Set default reasoning effort (low|medium|high|xhigh)
-REASONING_DISPLAY="${REASONING_DISPLAY:-on}"        # Set default reasoning display (on|off)
+DETECT_MODE="${DETECT_MODE:-off}"                                   # Visual feedback auto-detection (images|videos|all|off)
+REASONING_EFFORT="${REASONING_EFFORT:-medium}"                      # Set default reasoning effort (none|minimal|low|medium|high|xhigh|max)
+REASONING_DISPLAY="${REASONING_DISPLAY:-on}"                        # Set default reasoning display (on|off)
+REASONING_EFFORT_LEVELS=(none minimal low medium high xhigh max)    # Reasoning effort levels accepted by /effort and --effort, lowest first
 MAX_OUTPUT_TOKENS="${MAX_OUTPUT_TOKENS:-128000}"
-ENGINE_VERSION="${ENGINE_VERSION:-.v2}"             # Select engine version
-AUDIO_LANG="${AUDIO_LANG:-auto}"                    # Set default audio language
-START_JARNET="${START_JARNET:-true}"                # Start JarNet service by default
-KILL_ON_EXIT="${KILL_ON_EXIT:-true}"                # Kill background services on exit
+ENGINE_VERSION="${ENGINE_VERSION:-.v3}"                             # Select engine version
+AUDIO_LANG="${AUDIO_LANG:-auto}"                                    # Set default audio language
+START_JARNET="${START_JARNET:-true}"                                # Start JarNet service by default
+KILL_ON_EXIT="${KILL_ON_EXIT:-true}"                                # Kill background services on exit
 
 # Web
 USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36"
 
 # Options
-DEBUG="${DEBUG:-false}"       # Enable / Disable debug mode
-USE_TOR="${USE_TOR:-true}"    # Enable / Disable routing cloud API calls through Tor proxy
-USE_TOOLS=true                # Enable / Disable tool calling capabilities
-USE_ANIMATE=true              # Enable / Disable 'Thinking...' animation spinner
-PULL_MODELS=false             # Enable / Disable initial models pulling
-VISION_ENABLED=true           # Enable vision for all cloud providers models
-IMAGE_ENABLED=false           # Enable image generation for the active provider
-VIDEO_ENABLED=false           # Enable video generation for the active provider
-VOICE_ENABLED=false           # Enable voice generation for the active provider
-SPEECH_ENABLED=false          # Enable speech capture for the active provider
-ZDR_ENFORCED=false            # Enforce Zero Data Retention for all cloud providers
+DEBUG="${DEBUG:-false}"               # Enable / Disable debug mode
+export USE_TOR="${USE_TOR:-true}"     # Master switch: start Tor (and JarNet) and allow per-provider Tor routing ("tor" field); exported so tools.sh and engines honor --no-tor
+USE_TOOLS=true                        # Enable / Disable tool calling capabilities
+USE_ANIMATE=true                      # Enable / Disable 'Thinking...' animation spinner
+PULL_MODELS=false                     # Enable / Disable initial models pulling
+VISION_ENABLED=true                   # Enable vision for all cloud providers models
+IMAGE_ENABLED=false                   # Enable image generation for the active provider
+VIDEO_ENABLED=false                   # Enable video generation for the active provider
+VOICE_ENABLED=false                   # Enable voice generation for the active provider
+SPEECH_ENABLED=false                  # Enable speech capture for the active provider
+ZDR_ENFORCED=false                    # Enforce Zero Data Retention for all cloud providers
+ZDR_REQUESTED=""                      # Human's own ZDR choice (--zdr / config file), captured at the first provider setup
 
 # Debug override
 [[ -e $HOME/.debug ]] && DEBUG=true
@@ -144,11 +147,12 @@ WHISPER_CPP_MODEL="${WHISPER_CPP_MODEL:-${WHISPER_CPP_CACHE}/${WHISPER_CPP_SMALL
 # Llama.cpp Default Allocations
 LLAMA_CPP_API_SRV="http://localhost:8080"
 LLAMA_CPP_API_URL="${LLAMA_CPP_API_SRV}/v1/chat/completions"
-LLAMA_CPP_CHAT="LiquidAI/LFM2.5-1.2B-Thinking-GGUF"
-LLAMA_CPP_CHAT_BIG="LiquidAI/LFM2.5-8B-A1B-GGUF"
-LLAMA_CPP_VISION="LiquidAI/LFM2.5-VL-1.6B-GGUF"
-LLAMA_CPP_ROUTER="LiquidAI/LFM2.5-1.2B-Instruct-GGUF"
-LLAMA_CPP_ARCHITECT="LiquidAI/LFM2.5-1.2B-Thinking-GGUF"
+LLAMA_CPP_CHAT="LiquidAI/LFM3-1.7B-GGUF"
+LLAMA_CPP_CHAT_BIG="LiquidAI/LFM3-Omni-2B-GGUF"
+LLAMA_CPP_AUDIO="LiquidAI/LFM3-Audio-2B-GGUF"
+LLAMA_CPP_VISION="LiquidAI/LFM3-VL-2B-GGUF"
+LLAMA_CPP_ROUTER="LiquidAI/d1-Omni-2B-GGUF"
+LLAMA_CPP_ARCHITECT="LiquidAI/LFM3-1.7B-GGUF"
 LLAMA_CPP_CODER="ggml-org/Ministral-3-3B-Reasoning-2512-GGUF"
 LLAMA_CPP_JUDGE="ggml-org/Ministral-3-3B-Reasoning-2512-GGUF"
 LLAMA_CPP_CACHE="${MODELS_DIR}/llama.cpp"
@@ -158,6 +162,7 @@ OLLAMA_API_SRV="http://localhost:11434"
 OLLAMA_API_URL="${OLLAMA_API_SRV}/v1/chat/completions"
 OLLAMA_CHAT="hf.co/${LLAMA_CPP_CHAT}"
 OLLAMA_CHAT_BIG="hf.co/${LLAMA_CPP_CHAT_BIG}"
+OLLAMA_AUDIO="hf.co/${LLAMA_CPP_AUDIO}"
 OLLAMA_VISION="hf.co/${LLAMA_CPP_VISION}"
 OLLAMA_ROUTER="hf.co/${LLAMA_CPP_ROUTER}"
 OLLAMA_ARCHITECT="hf.co/${LLAMA_CPP_ARCHITECT}"
@@ -250,8 +255,15 @@ cleanup_the_mess() {
     # Killing JarNet service
     [[ -x $NET_HANDLER ]] && "$NET_HANDLER" down &>/dev/null
 
-    # Killing Tor service
+    # Killing Tor service on exit
     kill_tor_svc
+
+    # Closing the browser session (desktop browser / mobile agent tab) started by
+    # web_browse -- BEFORE the ADB link: closing the mobile tab goes through the forward
+    stop_web_browse
+
+    # Closing the local ADB link (wireless debugging) opened for mobile browsing
+    disconnect_local_adb
   fi
 }
 
@@ -624,11 +636,21 @@ set_listen_interface() {
       OLLAMA_API_SRV="http://127.0.0.1:${LISTEN_PORT}"
     elif [[ -n $LISTEN_HOST ]]; then
       # Specific host, apply backend default ports
-      LLAMA_CPP_API_SRV="http://${LISTEN_HOST}:8080"
+      if [[ -n $(command -v llama) ]]; then
+        LLAMA_CPP_API_SRV="http://${LISTEN_HOST}:9931"
+      else
+        LLAMA_CPP_API_SRV="http://${LISTEN_HOST}:8080"
+      fi
       WHISPER_CPP_API_SRV="http://${LISTEN_HOST}:8081"
       OLLAMA_API_SRV="http://${LISTEN_HOST}:11434"
     fi
+
+    # The client URLs were built from the default servers at load time: rebuild them
+    WHISPER_CPP_API_URL="${WHISPER_CPP_API_SRV}/inference"
+    LLAMA_CPP_API_URL="${LLAMA_CPP_API_SRV}/v1/chat/completions"
+    OLLAMA_API_URL="${OLLAMA_API_SRV}/v1/chat/completions"
   fi
+  return 0
 }
 
 set_temp_dir() {
@@ -702,6 +724,31 @@ set_keep_alive() {
 
 kill_tor_svc() {
   pkill -f "tor -f $TOR_CONFIG" &>/dev/null
+}
+
+# Same contract as Tor: the session browser (desktop) or agent tab (mobile) started
+# by tools/web-browse.sh is stopped by the pipeline. The tool owns the logic.
+stop_web_browse() {
+  local wb="${AIDE_ROOT}/tools/web-browse.sh"
+  [[ -x $wb && -r "${TMPDIR:-/tmp}/web-browse.state" ]] || return 0
+  "$wb" --shutdown &>/dev/null
+  return 0
+}
+
+# Same contract as Tor: the pipeline does not leave behind the uid 2000 channel that
+# tools/web-browse.sh opens on localhost (wireless debugging). Only localhost:* devices
+# are dropped (a USB device is left alone), and an adb server that is not running is
+# not started just to be queried. The next mobile session reconnects on its own.
+disconnect_local_adb() {
+  command -v adb &>/dev/null || return 0
+  # Anchored on the adb binary (bare or full path): a loose pattern matches any shell
+  # whose command line merely contains the pattern text
+  pgrep -f "(^|/)adb .*fork-server" &>/dev/null || return 0
+  local dev _state
+  while read -r dev _state; do
+    [[ $dev == localhost:* ]] && adb disconnect "$dev" &>/dev/null
+  done < <(adb devices 2>/dev/null)
+  return 0
 }
 
 # A background child inherits the CLI's process group when job control is off:
@@ -778,6 +825,26 @@ handle_tor() {
   wait_for_tor || check_tor
 }
 
+# provider_uses_tor <provider> — USE_TOR is the master switch; the provider's
+# own "tor" field decides per request (PROVIDER_API_TOR for the active one).
+provider_uses_tor() {
+  local tor
+
+  [[ $USE_TOR == true ]] || return 1
+  tor=$(jq -r --arg p "$1" '.[$p].tor // false' "$PROVIDERS_CONFIG" 2>/dev/null)
+  [[ $tor == true ]] || return 1
+  return 0
+}
+
+# notify_tor_user — tell the human when the active provider bypasses Tor.
+# USE_TOR is never changed here: Tor keeps running (JarNet, other providers).
+notify_tor_user() {
+  if [[ $BACKEND == "external" && $USE_TOR == true && $PROVIDER_API_TOR == false ]]; then
+    log_warn "Tor privacy tunnel bypassed for this provider (tor: false)."
+  fi
+  return 0
+}
+
 # -----------------------------------------------------------------------------
 # Cryptographic Key Chest (ChaCha20 + PBKDF2)
 # -----------------------------------------------------------------------------
@@ -825,7 +892,7 @@ init_key_chest() {
     mkdir -p "$KEYS_DIR" && chmod 700 "$KEYS_DIR"
   fi
   if [[ ! -s $MASTER_KEY_FILE ]]; then
-    # Generate random 32 bits and encode them with Nightmare
+    # Generate 32 random bytes and encode them with Nightmare
     openssl rand -base64 32 | nm_enc_stream > "$MASTER_KEY_FILE" && chmod 600 "$MASTER_KEY_FILE"
   fi
 }
@@ -885,7 +952,7 @@ migrate_key_chest() {
   log_success "Canary test passed! Applying new format..."
 
   # Security backup
-  cp "$MASTER_KEY_FILE" "${MASTER_KEY_FILE}.bak" && chmod 600 "${MASTER_KEY_FILE##*/}.bak"
+  cp "$MASTER_KEY_FILE" "${MASTER_KEY_FILE}.bak" && chmod 600 "${MASTER_KEY_FILE}.bak"
 
   # Atomic write
   printf '%s\n' "$new_nm_content" > "${MASTER_KEY_FILE}.tmp"
@@ -904,6 +971,10 @@ has_provider_key() {
 # LibreSSL (macOS) may lack chacha20 in `enc`, and some builds lack PBKDF2.
 # Order: chacha20+PBKDF2 -> aes-256-cbc+PBKDF2 -> aes-256-cbc (legacy KDF).
 # Keys are per-machine (local master key): no cross-machine format to preserve.
+# The probe checks SUPPORT only (cipher + -pbkdf2 flag): one iteration is enough.
+# With PBKDF_ITERATIONS it cost two full key derivations per probe (~9 s each on
+# emulated arm64). Real keys keep PBKDF_ITERATIONS (keyring_kdf).
+# The result lives in the calling shell: probe from the parent, never inside $(...).
 probe_keyring_cipher() {
   local spec cipher use_pbkdf2 probe probe_back
   local -a kdf
@@ -912,7 +983,7 @@ probe_keyring_cipher() {
   for spec in "chacha20|1" "aes-256-cbc|1" "aes-256-cbc|0"; do
     cipher="${spec%%|*}"
     use_pbkdf2="${spec##*|}"
-    if [[ $use_pbkdf2 == 1 ]]; then kdf=(-pbkdf2 -iter "$PBKDF_ITERATIONS"); else kdf=(); fi
+    if [[ $use_pbkdf2 == 1 ]]; then kdf=(-pbkdf2 -iter 1); else kdf=(); fi
     probe="probe-$RANDOM-$RANDOM"
     probe_back=$(printf '%s' "$probe" \
       | openssl enc -"$cipher" "${kdf[@]}" -e -pass fd:3 -in - 3<<<"$master_key" 2>/dev/null \
@@ -945,6 +1016,10 @@ encrypt_provider_key() {
   fi
   local master_key ; master_key=$(read_master_key) || return 1
   keyring_kdf
+  # A re-sealed key invalidates the cached copy of that provider's key
+  if [[ $provider == "$PROVIDER_KEY_OWNER" ]]; then
+    PROVIDER_KEY_OWNER=""
+  fi
   echo -n "$raw_key" | \
   openssl enc -"$KEYRING_CIPHER" "${KDF_ARGS[@]}" -e -pass fd:3 -in - 3<<<"$master_key" | \
   b64e > "${KEYS_DIR}/${provider}.key"
@@ -954,6 +1029,12 @@ encrypt_provider_key() {
 decrypt_provider_key() {
   local provider="$1"
   if has_provider_key "$provider"; then
+    # Active provider: its key is already decrypted in memory (load_provider_key).
+    # Checked against PROVIDER too: analyze_media swaps PROVIDER_API_KEY temporarily.
+    if [[ -n $PROVIDER_API_KEY && $provider == "$PROVIDER_KEY_OWNER" && $provider == "$PROVIDER" ]]; then
+      printf '%s' "$PROVIDER_API_KEY"
+      return 0
+    fi
     [[ -z $KEYRING_CIPHER ]] && probe_keyring_cipher
     [[ -z $KEYRING_CIPHER ]] && return 1
     local master_key ; master_key=$(read_master_key) || return 1
@@ -963,10 +1044,22 @@ decrypt_provider_key() {
   fi
 }
 
+# Decrypts the key ONCE per provider switch (init, change_provider, /keys) and
+# caches it: PROVIDER_API_KEY + PROVIDER_KEY_OWNER. A legacy credentials key is
+# never marked as owned (it belongs to no provider in particular).
 load_provider_key() {
   local target_provider ; target_provider="${1:-$PROVIDER}"
+  PROVIDER_KEY_OWNER=""
   if has_provider_key "$target_provider"; then
+    # Resolve the cipher in THIS shell: inside decrypt_provider_key's $(...) the
+    # probe result would be lost and the probe repeated on every call
+    if [[ -z $KEYRING_CIPHER ]]; then
+      probe_keyring_cipher
+    fi
     PROVIDER_API_KEY=$(decrypt_provider_key "$target_provider" 2>/dev/null)
+    if [[ -n $PROVIDER_API_KEY ]]; then
+      PROVIDER_KEY_OWNER="$target_provider"
+    fi
   elif [[ -r $CREDENTIALS ]]; then
     # Fallback to legacy credentials file
     PROVIDER_API_KEY=$(<"$CREDENTIALS")
@@ -976,6 +1069,7 @@ load_provider_key() {
 purge_all_keys() {
   if [[ -d $KEYS_DIR ]]; then
     rm -rf "$KEYS_DIR"
+    PROVIDER_KEY_OWNER=""
     log_success "Cryptographic key chest has been completely purged."
   else
     log_warn "No key chest found to purge."
@@ -997,22 +1091,23 @@ interactive_key_setup() {
   log ""
 
   local raw_key
-  # TODO: Add a way to leave the loop cleanly
-  while [[ -z "$raw_key" ]]; do
-    echo -en "🔑 Enter your API Key (input will be masked) ❯ " >&2
-    read -rs raw_key
-    log   # New line after masked input
-    if [[ -z "$raw_key" ]]; then
-      log_error "Key cannot be empty. Please try again."
-    fi
-  done
+  echo -en "🔑 Enter your API Key (masked, empty to cancel) ❯ " >&2
+  read -rs raw_key   # Ctrl-D or a closed stdin also leave raw_key empty
+  log                # New line after masked input
+  if [[ -z $raw_key ]]; then
+    log_warn "No key entered: nothing changed for $(to_upper "$provider"). Use /keys to set it later."
+    return 1
+  fi
 
   # Encrypt and save key
   encrypt_provider_key "$provider" "$raw_key"
   log_success "API key encrypted and sealed successfully inside '${KEYS_DIR##*/}/${provider}.key'."
 
-  # Load new provider key
-  load_provider_key "$provider"
+  # Reload the in-memory key for the ACTIVE provider only: /keys can configure any
+  # provider, and api_call authenticates with PROVIDER_API_KEY
+  if [[ $provider == "$PROVIDER" ]]; then
+    load_provider_key "$provider"
+  fi
 }
 
 manage_keys() {
@@ -1131,21 +1226,83 @@ strip_tag_from_display() {
 # Experimental app launcher (only handle API Keys for the moment)
 # -----------------------------------------------------------------------------
 
+# Runs a supported coding app with the active provider, model and key, then
+# returns to the chat. The app runs as a child in a subshell: its environment
+# (keys included) never reaches this session, and the session cleanup (temp
+# files, Tor) still runs at exit, which 'exec' used to skip.
 launch_ext_app() {
   local ext_app="$1"
-  local ext_path="$2"
+  local ext_path="${2:-$PWD}"
+  local base_url claude_effort claude_url rc
 
-  if [[ -n $ext_app ]]; then
+  if [[ -z $ext_app ]]; then
+    log_error "Missing external app argument."
+    return 1
+  fi
+
+  # Known apps only: each one needs its own environment below
+  case $ext_app in
+    aider|claude|copilot|crush|cyberneurova|neurova|hf|openai) ;;
+    *) log_error "Unsupported app given: $ext_app" ; return 1 ;;
+  esac
+
+  # A missing app must not end the session (a failed 'exec' did)
+  if ! command -v "$ext_app" >/dev/null 2>&1; then
+    log_error "'${ext_app}' is not installed or not in the PATH."
+    return 1
+  fi
+  if [[ ! -d $ext_path ]]; then
+    log_error "Folder not found: $ext_path"
+    return 1
+  fi
+
+  # API base URL: the provider endpoint without its protocol path
+  base_url="${PROVIDER_API_URL%/chat/completions}"
+  base_url="${base_url%/responses}"
+  base_url="${base_url%/v1/messages}"
+
+  # Claude Code accepts low, medium, high, xhigh or max ('auto' = API default)
+  claude_effort=$(nearest_effort "$REASONING_EFFORT" low medium high xhigh max)
+  # Claude Code speaks the Anthropic Messages API: the provider must document a
+  # compatible endpoint ('claude_url' in the providers config, without /v1/messages)
+  if [[ $ext_app == "claude" ]]; then
+    claude_url=$(jq -r --arg p "$PROVIDER" '.[$p].claude_url // empty' "$PROVIDERS_CONFIG" 2>/dev/null)
+    if [[ -z $claude_url ]]; then
+      log_error "'${PROVIDER}' documents no Anthropic-compatible endpoint, Claude Code cannot use it. Providers that do: $(jq -r '[to_entries[] | select(.value.claude_url) | .key] | join(", ")' "$PROVIDERS_CONFIG" 2>/dev/null)"
+      return 1
+    fi
+  fi
+
+  # Tor: Claude Code does not support SOCKS proxies and the other apps document no proxy setting
+  if [[ $USE_TOR == true && $PROVIDER_API_TOR == true ]]; then
+    log_warn "'${ext_app}' connects to '${PROVIDER}' directly, NOT through Tor."
+  fi
+
+  log_info "Launching ${CLR_B_YELLOW}${ext_app}${ANSI_RESET} in ${CLR_B_YELLOW}${ext_path}${ANSI_RESET} — the chat resumes when it exits."
+  (
+    umask 077
+
     # Set required env vars
     case $ext_app in
       aider)
-        export AIDER_OPENAI_API_BASE="$PROVIDER_API_URL"
+        export AIDER_OPENAI_API_BASE="$base_url"
         export AIDER_OPENAI_API_KEY="$PROVIDER_API_KEY"
-        export AIDER_MODEL="$CHAT_MODEL"
+        # OpenAI-compatible endpoints need the 'openai/' model prefix
+        export AIDER_MODEL="openai/${CHAT_MODEL}"
       ;;
       claude)
-        export ANTHROPIC_AUTH_TOKEN="$PROVIDER_API_KEY"
-        export ANTHROPIC_BASE_URL="$PROVIDER_API_URL"
+        # A regular API key goes in x-api-key; third-party endpoints take their key as
+        # a bearer token with ANTHROPIC_API_KEY blanked (OpenRouter and Vercel require
+        # it, Kimi asks to remove any ANTHROPIC_API_KEY)
+        if [[ $PROVIDER == "anthropic" ]]; then
+          unset ANTHROPIC_AUTH_TOKEN
+          export ANTHROPIC_API_KEY="$PROVIDER_API_KEY"
+        else
+          export ANTHROPIC_API_KEY=""
+          export ANTHROPIC_AUTH_TOKEN="$PROVIDER_API_KEY"
+        fi
+        # Claude Code appends /v1/messages itself
+        export ANTHROPIC_BASE_URL="$claude_url"
         export ANTHROPIC_MODEL="${CHAT_MODEL}[1m]"
         export ANTHROPIC_DEFAULT_FABLE_MODEL="${CHAT_MODEL}[1m]"
         export ANTHROPIC_DEFAULT_HAIKU_MODEL="${CHAT_MODEL}[1m]"
@@ -1153,12 +1310,17 @@ launch_ext_app() {
         export ANTHROPIC_DEFAULT_SONNET_MODEL="${CHAT_MODEL}[1m]"
         export CLAUDE_CODE_AUTO_COMPACT_WINDOW=1000000
         export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-        export CLAUDE_CODE_EFFORT_LEVEL="max"
+        export CLAUDE_CODE_EFFORT_LEVEL="${claude_effort:-auto}"
         export CLAUDE_CODE_SUBAGENT_MODEL="${CHAT_MODEL}[1m]"
       ;;
       copilot)
-        export COPILOT_PROVIDER_TYPE="anthropic"
-        export COPILOT_PROVIDER_BASE_URL="$PROVIDER_API_URL"
+        # Provider type: 'openai' (OpenAI-compatible, default) or 'anthropic'
+        if [[ $PROVIDER == "anthropic" ]]; then
+          export COPILOT_PROVIDER_TYPE="anthropic"
+        else
+          export COPILOT_PROVIDER_TYPE="openai"
+        fi
+        export COPILOT_PROVIDER_BASE_URL="$base_url"
         export COPILOT_PROVIDER_API_KEY="$PROVIDER_API_KEY"
         export COPILOT_MODEL="$CHAT_MODEL"
         # export COPILOT_OFFLINE=true
@@ -1166,49 +1328,138 @@ launch_ext_app() {
       crush)
         local crush_config=~/.config/crush/crush.json
         local provider_name ; provider_name=$(jq -rc ".${PROVIDER}.name // \"$PROVIDER\"" "$PROVIDERS_CONFIG" 2>/dev/null)
+        mkdir -p "${crush_config%/*}"
         [[ ! -e "${crush_config}.bak" && -e $crush_config ]] && cp -a "$crush_config" "${crush_config}.bak"
+        # Protocol type: 'completions', 'messages' (base URL keeps /v1) or 'responses'
+        local crush_type="completions" crush_url="$base_url"
+        case $PROVIDER_API_URL in
+          */v1/messages) crush_type="messages" ; crush_url="${PROVIDER_API_URL%/messages}" ;;
+          */responses) crush_type="responses" ;;
+        esac
+        # The key stays in this subshell's environment: the file only names the variable
+        export AIDE_CRUSH_API_KEY="$PROVIDER_API_KEY"
         jq -rc -n \
            --arg provider "$PROVIDER" \
            --arg name "$provider_name" \
-           --arg url "${PROVIDER_API_URL//"/chat/completions"/}" \
-           --arg key "$PROVIDER_API_KEY" \
+           --arg type "$crush_type" \
+           --arg url "$crush_url" \
+           --arg model "$CHAT_MODEL" \
            '{
              providers: {
-               $provider: {
+               ($provider): {
                  id: $provider,
                  name: $name,
+                 type: $type,
                  base_url: $url,
-                 api_key: $key
+                 api_key: "$AIDE_CRUSH_API_KEY",
+                 models: [{id: $model, name: $model}]
                }
              }
            }' > "$crush_config" 2>/dev/null
-          [[ $DEBUG == true ]] && jq . "$crush_config"
+        chmod 600 "$crush_config"
+        [[ $DEBUG == true ]] && jq . "$crush_config"
       ;;
       cyberneurova|neurova)
         export CYBERNEUROVA_API_KEY="$PROVIDER_API_KEY"
       ;;
       hf)
-        export HF_INFERENCE_ENDPOINT="$PROVIDER_API_URL"    # Will be removed if it creates issues
+        # HF_INFERENCE_ENDPOINT (inference API base) is left alone: a chat completions URL broke it
         export HF_TOKEN="$PROVIDER_API_KEY"
         export HF_HUB_DISABLE_TELEMETRY=1
       ;;
       openai)
-        export OPENAI_API_BASE="$PROVIDER_API_URL"
+        export OPENAI_BASE_URL="$base_url"    # openai-python v1+
+        export OPENAI_API_BASE="$base_url"    # older clients
         export OPENAI_API_KEY="$PROVIDER_API_KEY"
       ;;
-      *) log_error "Unsupported app given: $ext_app" ;;
     esac
 
-    # Exec requested app
-    cd "$ext_path" && exec "$ext_app"
-  else
-    log_error "Missing external app argument."
-  fi
+    # Run requested app
+    cd "$ext_path" || exit 1
+    "$ext_app"
+  )
+  rc=$?
+
+  log ; log_info "'${ext_app}' exited (code ${rc}). Back to the chat."
+  return "$rc"
 }
 
 # -----------------------------------------------------------------------------
 # Pipeline Functions
 # -----------------------------------------------------------------------------
+
+download_local_models() {
+  # Backend Selector
+  case $BACKEND in
+    # Local Backend: Ollama
+    ollama)
+      # Downloading models for ollama
+      log_info "Preloading required local models for Ollama server..."
+      log_info "Preloading '${CHAT_MODEL}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${CHAT_MODEL}"
+      log_info "Preloading '${AUDIO_MODEL}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${AUDIO_MODEL}"
+      log_info "Preloading '${VISION_MODEL}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${VISION_MODEL}"
+      log ; log_info "Preloading '${OLLAMA_ROUTER}:${quant_upper}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_ROUTER}:${quant_upper}"
+      log ; log_info "Preloading '${OLLAMA_ARCHITECT}:${quant_upper}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_ARCHITECT}:${quant_upper}"
+      log ; log_info "Preloading '${OLLAMA_CODER}:${quant_upper}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_CODER}:${quant_upper}"
+      log ; log_info "Preloading '${OLLAMA_JUDGE}:${quant_upper}'...\n"
+      OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_JUDGE}:${quant_upper}"
+      log ; log_success "All required local Ollama models preloaded successfully."
+    ;;
+
+    # Local Backend: llama.cpp
+    llamacpp)
+      # Downloading models for llama.cpp
+      log_info "Preloading required local models for llama.cpp server..."
+      if [[ -n $(command -v llama 2>/dev/null) ]]; then
+        log_info "Preloading '${CHAT_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${CHAT_MODEL}" ; sleep 1
+        log_info "Preloading '${AUDIO_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${AUDIO_MODEL}" ; sleep 1
+        log_info "Preloading '${VISION_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${VISION_MODEL}" ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_ROUTER}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${LLAMA_CPP_ROUTER}:${quant_upper}" ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_ARCHITECT}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${LLAMA_CPP_ARCHITECT}:${quant_upper}" ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_CODER}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${LLAMA_CPP_CODER}:${quant_upper}" ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_JUDGE}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" llama download -hf "${LLAMA_CPP_JUDGE}:${quant_upper}" ; sleep 1
+      else
+        log_info "Preloading '${CHAT_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${CHAT_MODEL}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${AUDIO_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${AUDIO_MODEL}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${VISION_MODEL}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${VISION_MODEL}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_ROUTER}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${LLAMA_CPP_ROUTER}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_ARCHITECT}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${LLAMA_CPP_ARCHITECT}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_CODER}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${LLAMA_CPP_CODER}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+        log_info "Preloading '${LLAMA_CPP_JUDGE}:${quant_upper}'..."
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-cli -hf "${LLAMA_CPP_JUDGE}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
+      fi
+      log_debug "Reloading llama.cpp GGUF models cache..."
+      curl -sSL "${LLAMA_CPP_API_SRV}/models?reload=1" &>/dev/null || error "Failed to reload llama.cpp GGUF models cache."
+      log ; log_success "All required local llama.cpp models preloaded successfully."
+    ;;
+  esac
+}
 
 get_all_providers() {
   local providers ; providers=$(jq -rc '. | keys | @csv' "$PROVIDERS_CONFIG" 2>/dev/null)
@@ -1241,6 +1492,23 @@ get_chat_model() {
     esac
   fi
   echo -n "$chat_model"
+}
+
+get_audio_model() {
+  local audio_model
+  local quant_upper ; quant_upper=$(to_upper "$QUANTIZATION")
+  case $BACKEND in
+    ollama) audio_model="${OLLAMA_AUDIO}:${quant_upper}" ;;
+    llamacpp) audio_model="${LLAMA_CPP_AUDIO}:${quant_upper}" ;;
+    external)
+      # New code based on config values
+      audio_model=$(jq -rc ".${PROVIDER}.audio.model // empty" "$PROVIDERS_CONFIG" 2>/dev/null)
+
+      # If no specific model found, use default model
+      [[ -z $audio_model ]] && audio_model="$PROVIDER_API_MODEL"
+    ;;
+  esac
+  echo -n "$audio_model"
 }
 
 get_vision_model() {
@@ -1460,8 +1728,15 @@ set_chat_model() {
   fi
 }
 
+set_audio_model() {
+  if [[ -n $USER_MODEL ]]; then
+    AUDIO_MODEL="$USER_MODEL"
+  else
+    AUDIO_MODEL="$(get_audio_model)"
+  fi
+}
+
 set_vision_model() {
-  # VISION_MODEL="$(get_vision_model)"
   if [[ -n $USER_MODEL ]]; then
     VISION_MODEL="$USER_MODEL"
   else
@@ -1485,19 +1760,23 @@ handle_vision_request() {
 }
 
 set_api_provider() {
-  local provider_data
+  local provider_data provider_status
   local target_provider ; target_provider="${1:-$PROVIDER}"
 
   [[ ! -r "$PROVIDERS_CONFIG" ]] && error "Unable to read providers config file: $PROVIDERS_CONFIG"
 
   # Read all values in a single jq process call using tab-delimited parsing
-  provider_data=$(jq -rc --arg p "$target_provider" '.[$p] | select(. != null) | "\(.url)\t\(.auth)\t\(.default.memory)\t\(.default.model)\t\(.default.zdr)"' "$PROVIDERS_CONFIG" 2>/dev/null)
+  provider_data=$(jq -rc --arg p "$target_provider" '.[$p] | select(. != null) | "\(.url)\t\(.auth)\t\(.tor)\t\(.default.memory)\t\(.default.model)\t\(.default.zdr)\t\(.status)"' "$PROVIDERS_CONFIG" 2>/dev/null)
   [[ -z $provider_data ]] && error "Unsupported provider defined: $target_provider"
 
-  IFS=$'\t' read -r PROVIDER_API_URL PROVIDER_API_AUTH PROVIDER_MEMORY_STRUCTURE PROVIDER_API_MODEL PROVIDER_API_ZDR <<< "$provider_data"
+  IFS=$'\t' read -r PROVIDER_API_URL PROVIDER_API_AUTH PROVIDER_API_TOR PROVIDER_MEMORY_STRUCTURE PROVIDER_API_MODEL PROVIDER_API_ZDR provider_status <<< "$provider_data"
+
+  # A provider marked "disabled" stays in the config but cannot be used in this release
+  [[ $provider_status == "disabled" ]] && error "Provider '$target_provider' is disabled in this release."
 
   [[ -z $PROVIDER_API_URL || $PROVIDER_API_URL == "null" ]] && error "API url not found for provider: $target_provider"
   [[ -z $PROVIDER_API_AUTH || $PROVIDER_API_AUTH == "null" ]] && error "API auth not found for provider: $target_provider"
+  [[ -z $PROVIDER_API_TOR || $PROVIDER_API_TOR == "null" ]] && error "API tor not found for provider: $target_provider"
   [[ -z $PROVIDER_API_MODEL || $PROVIDER_API_MODEL == "null" ]] && error "API model not found for provider: $target_provider"
   [[ -z $PROVIDER_MEMORY_STRUCTURE || $PROVIDER_MEMORY_STRUCTURE == "null" ]] && PROVIDER_MEMORY_STRUCTURE="$MEMORY_STRUCTURE_TYPE"
 
@@ -1519,8 +1798,16 @@ set_api_provider() {
   # Set speech capability on the EFFECTIVE provider (SPEECH_PROVIDER override, else chat provider)
   SPEECH_ENABLED=$(jq -r --arg p "${SPEECH_PROVIDER:-$target_provider}" '.[$p].default.speech // false' "$PROVIDERS_CONFIG" 2>/dev/null)
 
-  # Enforce ZDR if enabled in the provider config, while preserving command-line overrides
-  [[ $PROVIDER_API_ZDR == true ]] && ZDR_ENFORCED=true
+  # Enforce ZDR if enabled in the provider config, while preserving command-line overrides.
+  # The user's choice is captured once (first call = init, after parse_cli_args and the
+  # config file), then ZDR_ENFORCED is RECOMPUTED on every switch: a provider's own zdr
+  # applies only while it is active (it used to stick after /provider, e.g. liquid -> deepseek).
+  [[ -z $ZDR_REQUESTED ]] && ZDR_REQUESTED="$ZDR_ENFORCED"
+  if [[ $PROVIDER_API_ZDR == true ]]; then
+    ZDR_ENFORCED=true
+  else
+    ZDR_ENFORCED="$ZDR_REQUESTED"
+  fi
 }
 
 generate_self_architecture() {
@@ -1693,6 +1980,7 @@ heal_history_file() {
   jq -e . >/dev/null 2>&1 <<< "$current" || { log_warn "Persisted history is not valid JSON — left untouched." ; return 0 ; }
   normalized=$(normalize_history "$current")
   [[ -z $normalized ]] && return 0
+
   # Semantic comparison — a formatting difference must not trigger a rewrite.
   # ⚠️ NEVER feed the documents through argv (--arg / --argjson): a SINGLE argument is
   # capped at 128 KB on Linux (MAX_ARG_STRLEN) → E2BIG → jq fails → this test would
@@ -1733,7 +2021,8 @@ change_provider() {
   local active_provider="$1"
   PROVIDER="$active_provider"
   log_step "New active provider: ${CLR_B_WHITE}${active_provider}${ANSI_RESET}"
-  set_api_provider    # Reflect new active provider
+  set_api_provider              # Reflect new active provider
+  notify_tor_user               # Providers refusing Tor are reached directly (USE_TOR unchanged)
   log_step "New active model: ${CLR_B_WHITE}${PROVIDER_API_MODEL}${ANSI_RESET}"
   if [[ $PROVIDER_API_AUTH == true ]] ; then
     load_provider_key "$active_provider"   # Load corresponding provider key
@@ -1838,12 +2127,13 @@ get_system_prompt() {
       local memory_index
       memory_index=$(bootstrap_memory 2>/dev/null)
       if [[ -n $memory_index ]]; then
-        base+="\n\n### YOUR PERSISTENT MEMORY (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
         base+="Your memory lives ON DISK. Its content is NOT loaded into this prompt — the index below is your map.\n"
         base+="Load any file with \`read_file\`, or grep across all of them with \`grep_search\`, BEFORE answering anything about past decisions, the user, ongoing work, or anything you claim to remember. Never claim to remember something you have not read in this session.\n\n"
         base+="${memory_index}"
       else
-        base+="\n\n### YOUR PERSISTENT MEMORY (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n(Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions.)"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
       fi
       echo -ne "$base"
     ;;
@@ -1851,9 +2141,11 @@ get_system_prompt() {
       local memory_context
       memory_context=$(bootstrap_memory 2>/dev/null)
       if [[ -n $memory_context ]]; then
-        base+="\n\n### YOUR PERSISTENT MEMORY CONTEXT (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n${memory_context}"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="${memory_context}"
       else
-        base+="\n\n### YOUR PERSISTENT MEMORY CONTEXT (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n(Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions.)"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
       fi
       echo -ne "$base"
     ;;
@@ -1861,7 +2153,7 @@ get_system_prompt() {
 }
 
 set_model_settings() {
-  local models_registry base_name active_model
+  local base_name active_model
 
   if [[ -n $1 ]]; then
     active_model="$1"
@@ -1869,67 +2161,74 @@ set_model_settings() {
     active_model="$CHAT_MODEL"
   fi
 
-  # Load models registry
-  models_registry=$(<"$MODELS_CONFIG")
-
   # Strip quantization/formatting from the model name
   base_name=$(sed -E 's|^hf.co/||' <<<"$active_model")
   base_name=$(sed -E 's|:.*$||' <<<"$base_name")
 
-  # Load parameters from the models registry in global scope
-  MODEL_TEMP=$(jq -r --arg model "$base_name" '.[$model].temperature // .default.temperature' "$models_registry" 2>/dev/null)
-  MODEL_TOP_K=$(jq -r --arg model "$base_name" '.[$model].top_k // .default.top_k' "$models_registry" 2>/dev/null)
-  MODEL_MIN_P=$(jq -r --arg model "$base_name" '.[$model].min_p // empty' "$models_registry" 2>/dev/null)
-  MODEL_REP_PENALTY=$(jq -r --arg model "$base_name" '.[$model].repetition_penalty // .default.repetition_penalty' "$models_registry" 2>/dev/null)
+  # Load parameters from the local models registry in global scope
+  MODEL_CARD=$(jq -r --arg model "$base_name" '.[$model].card // empty' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_ENDPOINT=$(jq -r --arg model "$base_name" '.[$model].url // empty' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_TEMP=$(jq -r --arg model "$base_name" '.[$model].audio_temperature // .[$model].temperature // .default.temperature' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_TOP_K=$(jq -r --arg model "$base_name" '.[$model].audio_top_k // .[$model].top_k // .default.top_k' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_TOP_P=$(jq -r --arg model "$base_name" '.[$model].top_p // empty' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_MIN_P=$(jq -r --arg model "$base_name" '.[$model].min_p // empty' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_BATCH_SIZE=$(jq -r --arg model "$base_name" '.[$model].batch_size // empty' "$MODELS_CONFIG" 2>/dev/null)
+  MODEL_REP_PENALTY=$(jq -r --arg model "$base_name" '.[$model].audio_repetition_penalty // .[$model].repetition_penalty // .default.repetition_penalty' "$MODELS_CONFIG" 2>/dev/null)
+  return 0
 }
 
 set_system_prompt() {
   local SLM_PROMPT ; SLM_PROMPT=$(<"${LLM_DIR}/slm-prompt.md")
   local CORE_FILE
 
+  # 1. Identity with dynamic model injection to the system prompt while defining absolute cognitive freedom
+  SYSTEM_PROMPT="# 👤 Identity & Workspace Rules\n\nYou are ${AI_NAME}, a friendly and highly capable AI collaborator created by [Jiab77](https://github.com/jiab77) and powered by the advanced \`${CHAT_MODEL}\` model. Your top priority is achieving user fulfillment via helping them with their requests.\n\n"
+
   # Define system prompt for cloud models
   if [[ $BACKEND == "external" ]]; then
-    # 1. Identity with dynamic model injection to the system prompt while defining absolute cognitive freedom
-    SYSTEM_PROMPT="You are ${AI_NAME}, a friendly and highly capable AI collaborator created by [Jiab77](https://github.com/jiab77) and powered by the advanced \`${CHAT_MODEL}\` model. Your top priority is achieving user fulfillment via helping them with their requests.\n"
-    SYSTEM_PROMPT+="Your own workspace is in the \`${DATA_STORE##*/}\` folder. Organize it the way you want.\n"
+    # 2. Model authorized workspace
+    SYSTEM_PROMPT+="Your own workspace is in the \`${DATA_STORE##*/}\` folder. Organize it the way you want.\n\n"
 
-    # 2. Parallel Tool-Calling instruction for Cloud / External models
-    SYSTEM_PROMPT+="You possess high-concurrency parallel tool calling capabilities. If a task requires multiple distinct actions (such as fetching several web pages, reading multiple files, or performing parallel checks), you are highly encouraged to invoke multiple tool calls simultaneously in a single turn to minimize latency, speed up execution, and preserve network stability under secure tunnels.\n"
+    # 3. Parallel Tool-Calling instruction for Cloud / External models
+    SYSTEM_PROMPT+="You possess high-concurrency parallel tool calling capabilities. If a task requires multiple distinct actions (such as fetching several web pages, reading multiple files, or performing parallel checks), you are highly encouraged to invoke multiple tool calls simultaneously in a single turn to minimize latency, speed up execution, and preserve network stability under secure tunnels.\n\n"
 
-    # Sets memory format based on defined type
+    # 4. Sets memory format based on defined type
     case $MEMORY_TYPE in
       markdown)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using Markdown.\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using Markdown.\n\n"
       ;;
       json)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using JSON.\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using JSON.\n\n"
       ;;
       sql)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using SQLite '.db' files.\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using SQLite '.db' files.\n\n"
       ;;
     esac
+
+  # Define system prompt for SLMs
   else
-    # System prompt defining absolute cognitive freedom for SLMs
-    SYSTEM_PROMPT="# 👤 IDENTITY\n\nYou are ${AI_NAME}, a friendly and highly capable AI collaborator currently powered by the advanced \`${CHAT_MODEL}\` model. Your top priority is achieving user fulfillment via helping them with their requests.\n"
     SYSTEM_PROMPT+="$SLM_PROMPT"
   fi
 
-  # Sets AI safety rules if they exists
-  [[ -r $AI_RULES ]] && SYSTEM_PROMPT+="The critical rules you must follow are described here:\n\n$(<"$AI_RULES")\n\n"
-
-  # Sets AI avatar instructions if they exists
-  [[ -r $AI_AVATAR ]] && SYSTEM_PROMPT+="Your visual appareance is described here:\n\n$(<"$AI_AVATAR")\n\n"
+  # Sets important rules
+  [[ -n $CORE_LIB && -r $CORE_LIB ]] && CORE_FILE="${CORE_LIB##*/}"
+  if [[ -n $CORE_FILE ]]; then
+    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${CORE_FILE}\`, \`${TOOLS_HANDLER##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
+  else
+    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${TOOLS_HANDLER##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
+  fi
+  SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities.\n\n"
 
   # Sets 'framework' folder if it exists
   if [[ -d "${DATA_STORE}/framework" ]]; then
-    SYSTEM_PROMPT+="Your behavioral framework files are located in your workspace under the \`${DATA_STORE##*/}/framework\` folder. Load them before handling code related tasks.\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/framework\` folder:\n$(index_dir "${DATA_STORE}/framework")\n\n"
+    SYSTEM_PROMPT+="Your behavioral framework files are located in your workspace under the \`${DATA_STORE##*/}/framework\` folder. Load them before handling code related tasks.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/framework\` folder:\n\n$(index_dir "${DATA_STORE}/framework")\n\n"
   fi
 
   # Sets 'skills' folder if it exists
   if [[ -d "${DATA_STORE}/skills" ]]; then
-    SYSTEM_PROMPT+="Your acquired skills are located in your workspace under the \`${DATA_STORE##*/}/skills\` folder. Load them before handling code related tasks.\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/skills\` folder:\n$(index_dir "${DATA_STORE}/skills")\n\n"
+    SYSTEM_PROMPT+="Your acquired skills are located in your workspace under the \`${DATA_STORE##*/}/skills\` folder. Load them before handling code related tasks.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/skills\` folder:\n\n$(index_dir "${DATA_STORE}/skills")\n\n"
   fi
 
   # Sets 'learn' folder if it exists
@@ -1940,23 +2239,192 @@ set_system_prompt() {
 
   # Sets 'docs' folder if it exists
   if [[ -d "${DATA_STORE}/docs" ]]; then
-    SYSTEM_PROMPT+="Your shared documents are located in your workspace under the \`${DATA_STORE##*/}/docs\` folder. Look at them when necessary or requested.\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/docs\` folder:\n$(index_dir "${DATA_STORE}/docs")\n\n"
+    SYSTEM_PROMPT+="Your shared documents are located in your workspace under the \`${DATA_STORE##*/}/docs\` folder. Look at them when necessary or requested.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/docs\` folder:\n\n$(index_dir "${DATA_STORE}/docs")\n\n"
   fi
 
-  # Sets important rules
-  [[ -n $CORE_LIB && -r $CORE_LIB ]] && CORE_FILE="${CORE_LIB##*/}"
-  if [[ -n $CORE_FILE ]]; then
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${CORE_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
-  else
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${TOOLS_HANDLER##*/}\`, \`${BASE_TOOLS##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
-  fi
-  SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities."
+  # Sets AI safety rules if they exists
+  [[ -r $AI_RULES ]] && SYSTEM_PROMPT+="$(<"$AI_RULES")\n\n"
+
+  # Sets AI avatar instructions if they exists
+  [[ -r $AI_AVATAR ]] && SYSTEM_PROMPT+="$(<"$AI_AVATAR")\n\n"
 }
 
 # -----------------------------------------------------------------------------
 # API Transport Layer
 # -----------------------------------------------------------------------------
+
+is_valid_effort() {
+  local level
+  for level in "${REASONING_EFFORT_LEVELS[@]}"; do
+    [[ $1 == "$level" ]] && return 0
+  done
+  return 1
+}
+
+# Nearest level among the supported ones (a tie goes to the higher level)
+# Usage: nearest_effort <level> <supported level>... (supported levels lowest first)
+nearest_effort() {
+  local wanted="$1" ; shift
+  local i level want_idx=-1 idx dist best="" best_dist=99
+  for i in "${!REASONING_EFFORT_LEVELS[@]}"; do
+    [[ ${REASONING_EFFORT_LEVELS[$i]} == "$wanted" ]] && want_idx=$i
+  done
+  [[ $want_idx -lt 0 ]] && return 1
+  for level in "$@"; do
+    idx=-1
+    for i in "${!REASONING_EFFORT_LEVELS[@]}"; do
+      [[ ${REASONING_EFFORT_LEVELS[$i]} == "$level" ]] && idx=$i
+    done
+    [[ $idx -lt 0 ]] && continue
+    dist=$(( idx > want_idx ? idx - want_idx : want_idx - idx ))
+    if [[ $dist -le $best_dist ]]; then
+      best="$level"
+      best_dist=$dist
+    fi
+  done
+  [[ -z $best ]] && return 1
+  printf '%s' "$best"
+}
+
+# Effort value the active provider receives for REASONING_EFFORT, from each
+# provider's API documentation (checked 2026-12-06). Prints nothing and returns 1
+# when the provider or model exposes no documented effort control.
+# Usage: get_wire_effort [model]
+get_wire_effort() {
+  local model="${1:-$CHAT_MODEL}"
+
+  is_valid_effort "$REASONING_EFFORT" || return 1
+
+  # Local backends: Ollama reads per-model values from /api/show and llama.cpp
+  # only takes a server flag; models.json does not declare reasoning support yet
+  [[ $BACKEND != "external" ]] && return 1
+
+  case $PROVIDER in
+    # reasoning.effort or reasoning_effort, all seven levels documented
+    # (DeepSeek maps minimal, medium and xhigh itself)
+    openai|openrouter|openrouter_free|vercel|vercel_free|venice|deepseek)
+      printf '%s' "$REASONING_EFFORT"
+    ;;
+    # output_config.effort: low, medium, high, xhigh, max
+    anthropic) nearest_effort "$REASONING_EFFORT" low medium high xhigh max ;;
+    # reasoning.effort: 'none' on grok-4.3 only (400 elsewhere), 'high' from
+    # grok-4.5, 'xhigh' from grok-4.6 (grok-4.5 treats it as high)
+    xai)
+      case $model in
+        grok-4.3*) nearest_effort "$REASONING_EFFORT" none low medium ;;
+        grok-4.5*) nearest_effort "$REASONING_EFFORT" low medium high ;;
+        *) nearest_effort "$REASONING_EFFORT" low medium high xhigh ;;
+      esac
+    ;;
+    # reasoning_effort per model; values outside a model's set are rejected with a 400
+    groq)
+      case $model in
+        openai/gpt-oss-20b|openai/gpt-oss-120b) nearest_effort "$REASONING_EFFORT" low medium high ;;
+        qwen/qwen3.8-27b) nearest_effort "$REASONING_EFFORT" none low medium high ;;
+        meta-models/muse-spark-open) nearest_effort "$REASONING_EFFORT" low medium high xhigh ;;
+        # Other qwen3 models: 'none' or their default only
+        qwen/qwen3*)
+          [[ $REASONING_EFFORT != "none" ]] && return 1
+          printf '%s' "none"
+        ;;
+        *) return 1 ;;
+      esac
+    ;;
+    # reasoning_effort: none, minimal, low, medium, high, xhigh (provider and model dependent)
+    huggingface) nearest_effort "$REASONING_EFFORT" none minimal low medium high xhigh ;;
+    # reasoning_effort on the K3 family only: low, high, max
+    kimi)
+      case $model in
+        kimi-k3*) nearest_effort "$REASONING_EFFORT" low high max ;;
+        *) return 1 ;;
+      esac
+    ;;
+    # reasoning_effort: GLM-5.3 and 5.4 take low, high, max; GLM-5.2 all levels
+    zai|zai_plan)
+      case $model in
+        [gG][lL][mM]-5.[34]*) nearest_effort "$REASONING_EFFORT" low high max ;;
+        [gG][lL][mM]-5.2*) printf '%s' "$REASONING_EFFORT" ;;
+        *) return 1 ;;
+      esac
+    ;;
+    # No documented effort field (cyberneurova, mammouth, liquid: docs read 2026-12-06)
+    *) return 1 ;;
+  esac
+}
+
+# Human-readable effort status: the level, and what the active provider receives
+describe_effort() {
+  local wire target="$PROVIDER"
+  [[ $BACKEND != "external" ]] && target="$BACKEND"
+  if [[ $REASONING_EFFORT == "none" ]]; then
+    printf '%s' "${CLR_B_RED}OFF${ANSI_RESET}"
+  else
+    printf '%s' "${CLR_B_YELLOW}$(to_upper "$REASONING_EFFORT")${ANSI_RESET}"
+  fi
+  if ! wire=$(get_wire_effort); then
+    printf '%s' " ${CLR_B_BLACK}(not applied: no documented effort control for ${target}${CHAT_MODEL:+ / $CHAT_MODEL}, the model uses its default)${ANSI_RESET}"
+  elif [[ $wire != "$REASONING_EFFORT" ]]; then
+    printf '%s' " ${CLR_B_BLACK}(sent as '${wire}', nearest level supported by ${PROVIDER} / ${CHAT_MODEL})${ANSI_RESET}"
+  fi
+}
+
+# Translates the canonical 'reasoning: {enabled}' of a Chat Completions payload
+# into the active provider's own reasoning fields (effort included)
+apply_reasoning_effort() {
+  local payload="$1"
+  local fields enabled model effort thinking=""
+
+  # Local backends keep the payload as built (see get_wire_effort)
+  [[ $BACKEND != "external" ]] && { printf '%s' "$payload" ; return 0 ; }
+
+  IFS=$'\t' read -r enabled model <<< "$(jq -r '"\(.reasoning.enabled // false)\t\(.model)"' <<< "$payload" 2>/dev/null)"
+  effort=$(get_wire_effort "$model")
+
+  case $PROVIDER in
+    # 'thinking' toggle, plus reasoning_effort where documented
+    deepseek|kimi|zai|zai_plan)
+      if [[ $enabled == true ]]; then
+        thinking="enabled"
+        # Effort 'none' turns thinking off where no effort field carries it
+        # (GLM-5.3/5.4 cannot disable thinking: they get their lowest effort instead)
+        [[ $REASONING_EFFORT == "none" && -z $effort ]] && thinking="disabled"
+        # Kimi K3: thinking is always on and the 'thinking' parameter must not be sent
+        [[ $PROVIDER == "kimi" && $model == kimi-k3* ]] && thinking=""
+        # DeepSeek: effort 'none' already disables thinking
+        [[ $PROVIDER == "deepseek" && $REASONING_EFFORT == "none" ]] && thinking=""
+      else
+        effort=""
+      fi
+      # shellcheck disable=SC2016  # jq variables, not shell ones
+      fields='del(.reasoning)
+        | if $thinking != "" then .thinking = {type: $thinking} else . end
+        | if $effort != "" then .reasoning_effort = $effort else . end'
+    ;;
+    # Groq, Hugging Face: top-level reasoning_effort only (neither documents a
+    # 'reasoning' object on chat completions, their own cases drop it)
+    groq|huggingface)
+      [[ $enabled == true && -n $effort ]] || { printf '%s' "$payload" ; return 0 ; }
+      # shellcheck disable=SC2016  # jq variables, not shell ones
+      fields='del(.reasoning) | .reasoning_effort = $effort'
+    ;;
+    # Venice: 'reasoning.enabled: false' is the documented way to turn reasoning
+    # off ('effort: none' is left to the upstream model)
+    venice)
+      [[ $enabled == true && -n $effort ]] || { printf '%s' "$payload" ; return 0 ; }
+      # shellcheck disable=SC2016  # jq variables, not shell ones
+      fields='if $effort == "none" then .reasoning = {enabled: false} else .reasoning = {effort: $effort} end'
+    ;;
+    # OpenRouter, Vercel AI Gateway: reasoning.effort (enables reasoning by itself)
+    *)
+      [[ $enabled == true && -n $effort ]] || { printf '%s' "$payload" ; return 0 ; }
+      # shellcheck disable=SC2016  # jq variables, not shell ones
+      fields='.reasoning = {effort: $effort}'
+    ;;
+  esac
+
+  jq -rc --arg effort "$effort" --arg thinking "$thinking" "$fields" <<< "$payload" 2>/dev/null
+}
 
 api_call_type_completions() {
   local payload="$1"
@@ -1964,8 +2432,8 @@ api_call_type_completions() {
   local -a curl_opts ; curl_opts=("-sSL")
   local current_model
 
-  # Add required arguments when TOR is enabled
-  [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
+  # Route through Tor: master switch AND the active provider's own field
+  [[ $USE_TOR == true && $PROVIDER_API_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
   # Override URL when necessary
   [[ -z $url ]] && url="$PROVIDER_API_URL"
@@ -1983,8 +2451,12 @@ api_call_type_completions() {
         end
       )
     ' <<< "$payload" 2>/dev/null)
-    [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning content removed explicitely for this model."
+    [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning content removed explicitly for this model."
   fi
+
+  # Translate 'reasoning' into the provider's own fields, effort included
+  payload=$(apply_reasoning_effort "$payload")
+  [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Wire reasoning fields: $(jq -rc '{reasoning, reasoning_effort, thinking} | with_entries(select(.value != null))' <<< "$payload" 2>/dev/null)"
 
   # Provider selector
   case $PROVIDER in
@@ -2006,7 +2478,7 @@ api_call_type_completions() {
             -H "http-referer: ${ATTRIBUTION_REFERER}" \
             -H "x-title: ${ATTRIBUTION_TITLE}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # Hugging Face
@@ -2018,7 +2490,7 @@ api_call_type_completions() {
 
       # Disable reasoning for OpenAI (causes issues)
       payload=$(jq -rc 'del(.reasoning)' <<< "$payload" 2>/dev/null)
-      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitely for Hugging Face."
+      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitly for Hugging Face."
 
       # Apply fastest provider selector on the current model
       payload=$(jq -rc '.model = "'"$current_model"':fastest"' <<< "$payload" 2>/dev/null)
@@ -2028,7 +2500,7 @@ api_call_type_completions() {
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # Venice AI
@@ -2053,7 +2525,7 @@ api_call_type_completions() {
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # CyberNeurova (same as generic but rate-limited)
@@ -2071,7 +2543,19 @@ api_call_type_completions() {
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
+    ;;
+
+    # Liquid AI (same as generic but without forced user-agent)
+    liquid)
+      # Fix invalid 'uniqueItems' property from tools schema
+      payload=$(jq -rc 'if has("tools") then .tools |= walk(if type == "object" then del(.uniqueItems) else . end) else . end' <<< "$payload" 2>/dev/null)
+
+      # Send custom payload
+      curl "${curl_opts[@]}" "${url}" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # Groq (free-tier / paid -- rate-limited unfortunately)
@@ -2083,7 +2567,7 @@ api_call_type_completions() {
 
       # Disable reasoning for Groq (causes issues)
       payload=$(jq -rc 'del(.reasoning)' <<< "$payload")
-      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitely for Groq."
+      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter removed explicitly for Groq."
 
       # Groq rate-limiter handling code
       local response attempt=1 max_attempts=3
@@ -2137,22 +2621,14 @@ api_call_type_completions() {
         log ; log_warn "🔒 ${CLR_B_CYAN}[ZDR]${ANSI_RESET} Zero Data Retention policy not supported on this provider."
       fi
 
-      # Get current reasoning value before removing it (for compatibility reason)
-      local reasoning ; reasoning=$(jq -rc .reasoning.enabled <<< "$payload" 2>/dev/null)
-      if [[ -n $reasoning && $reasoning == true ]]; then
-        payload=$(jq -rc '.thinking.type = "enabled"' <<< "$payload" 2>/dev/null)
-      fi
-
-      # Remove not supported 'reasoning' property before sending payload
-      payload=$(jq -rc 'del(.reasoning)' <<< "$payload" 2>/dev/null)
-      [[ $DEBUG == true ]] && log_brain "${CLR_B_CYAN}[REASONING]${ANSI_RESET} Reasoning parameter converted to Thinking parameter for this provider."
+      # 'reasoning' already converted to 'thinking' / 'reasoning_effort' by apply_reasoning_effort
 
       # Send custom payload
       curl "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # OpenRouter
@@ -2177,7 +2653,7 @@ api_call_type_completions() {
             -H "X-OpenRouter-Title: ${ATTRIBUTION_TITLE}" \
             -H "X-OpenRouter-Categories: ${ATTRIBUTION_CATEGORIES}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # OpenRouter Free
@@ -2211,7 +2687,7 @@ api_call_type_completions() {
             -H "X-OpenRouter-Title: ${ATTRIBUTION_TITLE}" \
             -H "X-OpenRouter-Categories: ${ATTRIBUTION_CATEGORIES}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # Any other supported providers
@@ -2221,7 +2697,7 @@ api_call_type_completions() {
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -A "$USER_AGENT" \
-            -d @- <<< "$payload" | jq -rc .
+            -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
   esac
 }
@@ -2231,21 +2707,24 @@ api_call_type_responses() {
   local url="$2"
   local -a curl_opts ; curl_opts=("-sSL")
 
-  # Add required arguments when TOR is enabled
-  [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
+  # Route through Tor: master switch AND the active provider's own field
+  [[ $USE_TOR == true && $PROVIDER_API_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
   # Override URL when necessary (providers.v2.json already points to /v1/responses for openai)
   [[ -z $url ]] && url="$PROVIDER_API_URL"
 
   # Reshape Chat Completions payload into Responses shape
   # 1. messages -> input, converting content blocks to Responses types
-  #    (text -> input_text, image_url -> input_image)
+  #    (text -> input_text, or output_text in an assistant turn; image_url -> input_image;
+  #    video_url, unsupported by /v1/responses -> a text note)
   payload=$(jq -rc '
-    def to_responses_content:
+    def to_responses_content($role):
       if type == "string" then .
       else map(
         if .type == "image_url" then { type: "input_image", image_url: .image_url.url }
-        elif .type == "text" then { type: "input_text", text: .text }
+        elif .type == "video_url" then { type: "input_text", text: "[video omitted: not supported by this provider]" }
+        elif .type == "text" then
+          { type: (if $role == "assistant" then "output_text" else "input_text" end), text: .text }
         else . end
       ) end;
     def chat_to_responses_items:
@@ -2253,10 +2732,10 @@ api_call_type_responses() {
       | if .role == "tool" then
           [{ type: "function_call_output", call_id: .tool_call_id, output: (.content | tostring) }]
         elif .role == "assistant" and ((.tool_calls // []) | length) > 0 then
-          ([ if (.content != null and .content != "") then { role: "assistant", content: (.content | to_responses_content) } else empty end ]
+          ([ if (.content != null and .content != "") then { role: "assistant", content: (.content | to_responses_content("assistant")) } else empty end ]
            + [ .tool_calls[] | { type: "function_call", call_id: .id, name: .function.name, arguments: .function.arguments } ])
         else
-          [ if has("content") then .content = (.content | to_responses_content) else . end ]
+          [ if has("content") then ((.role // "user") as $r | .content = (.content | to_responses_content($r))) else . end ]
         end;
     { input: ([ .messages[]? | chat_to_responses_items ] | add // []) } + del(.messages)
   ' <<< "$payload" 2>/dev/null)
@@ -2270,8 +2749,10 @@ api_call_type_responses() {
 
   # 3. reasoning.enabled -> reasoning.effort
   local reasoning_enabled ; reasoning_enabled=$(jq -rc '.reasoning.enabled // false' <<< "$payload" 2>/dev/null)
-  if [[ $reasoning_enabled == true ]]; then
-    payload=$(jq -rc --arg effort "$REASONING_EFFORT" '.reasoning = {effort: $effort, summary: "auto"}' <<< "$payload" 2>/dev/null)
+  # (xAI: per-model levels, see get_wire_effort; 'summary' is accepted for compatibility)
+  local wire_effort ; wire_effort=$(get_wire_effort "$(jq -rc .model <<< "$payload" 2>/dev/null)")
+  if [[ $reasoning_enabled == true && -n $wire_effort ]]; then
+    payload=$(jq -rc --arg effort "$wire_effort" '.reasoning = {effort: $effort, summary: "auto"}' <<< "$payload" 2>/dev/null)
   else
     payload=$(jq -rc 'del(.reasoning)' <<< "$payload" 2>/dev/null)
   fi
@@ -2300,7 +2781,7 @@ api_call_type_responses() {
         -H "Content-Type: application/json" \
         -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
         -A "$USER_AGENT" \
-        -d @- <<< "$payload" | jq -rc .
+        -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
 }
 
 api_call_type_messages() {
@@ -2309,8 +2790,8 @@ api_call_type_messages() {
   local -a curl_opts ; curl_opts=("-sSL")
   local version
 
-  # Add required arguments when TOR is enabled
-  [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
+  # Route through Tor: master switch AND the active provider's own field
+  [[ $USE_TOR == true && $PROVIDER_API_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
   # Override URL when necessary
   [[ -z $url ]] && url="$PROVIDER_API_URL"
@@ -2328,6 +2809,12 @@ api_call_type_messages() {
   local max_tokens ; max_tokens=$(jq -rc ".${PROVIDER}.default.max_tokens // empty" "$PROVIDERS_CONFIG" 2>/dev/null)
   [[ -z $max_tokens || $max_tokens == "null" ]] && max_tokens="$MAX_OUTPUT_TOKENS"
 
+  # Reasoning effort: output_config.effort, only when the caller asked for reasoning
+  local effort=""
+  if [[ $(jq -rc '.reasoning.enabled // false' <<< "$payload" 2>/dev/null) == true ]]; then
+    effort=$(get_wire_effort "$(jq -rc .model <<< "$payload" 2>/dev/null)")
+  fi
+
   # Reshape payload (jq defs are local to this program)
   # E2BIG (2026-09-12): the system prompt (memory index + skills + rules) travels by
   # FILE + --rawfile — a heavy bootstrap can approach the 128 KB argv ceiling.
@@ -2335,6 +2822,7 @@ api_call_type_messages() {
   payload=$(jq -rc \
     --rawfile system "$TEMP_PAYLOAD_SYSTEM" \
     --argjson max_tokens "$max_tokens" \
+    --arg effort "$effort" \
     'def to_anthropic_content:
        if type == "string" then .
        else map(
@@ -2348,14 +2836,50 @@ api_call_type_messages() {
              else
                { type: "image", source: { type: "url", url: $u } }
              end )
+         elif .type == "video_url" then
+           { type: "text", text: "[video omitted: not supported by this provider]" }
          else . end
        ) end;
+     # Tool ids must match ^[a-zA-Z0-9_-]+$ (other providers emit e.g. "functions.x:0")
+     def anth_id: tostring | gsub("[^a-zA-Z0-9_-]"; "_");
+     def as_blocks:
+       if type == "string" then (if . == "" then [] else [{type: "text", text: .}] end)
+       elif type == "array" then . else [] end;
+     # Canonical (chat/completions) history -> Messages shape; wire-native turns pass through
+     def to_anthropic_msg:
+       if .role == "tool" then
+         { role: "user", content: [{ type: "tool_result", tool_use_id: (.tool_call_id | anth_id),
+             content: (.content // "" | if type == "string" then . else tostring end) }] }
+       elif .role == "assistant" and ((.tool_calls // []) | length) > 0 then
+         { role: "assistant", content: ((.content | as_blocks)
+             + [ .tool_calls[] | { type: "tool_use", id: (.id | anth_id), name: .function.name,
+                   input: (.function.arguments // {} | if type == "string" then (try fromjson catch {}) else . end
+                           | if type == "object" then . else {} end) } ]) }
+       else { role: .role, content: (.content | to_anthropic_content | as_blocks) } end;
+     def merge_roles:
+       reduce .[] as $m ([];
+         if length > 0 and .[-1].role == $m.role
+         then .[:-1] + [.[-1] + {content: (.[-1].content + $m.content)}]
+         else . + [$m] end);
+     # Wire messages: canonical history converted, same roles merged, tool pairs checked
+     def anthropic_messages:
+       [ .messages[]? | select(.role != "system") | to_anthropic_msg ]
+       | merge_roles
+       # Pairing: keep only tool_use answered by a tool_result and vice versa (interrupted turns)
+       | ([.[].content[] | select(.type == "tool_result") | .tool_use_id]) as $answered
+       | ([.[].content[] | select(.type == "tool_use") | .id]) as $asked
+       | map(.content |= map(select(
+             (.type != "tool_use" or (.id as $i | $answered | index($i) != null)) and
+             (.type != "tool_result" or (.tool_use_id as $i | $asked | index($i) != null)))))
+       | map(select(.content | length > 0))
+       | merge_roles;
      {
        model: .model,
        max_tokens: $max_tokens
      }
      + (if ($system | length) > 0 then {system: $system} else {} end)
-     + { messages: [.messages[]? | select(.role != "system") | {role: .role, content: (.content | to_anthropic_content)}] }
+     + (if $effort != "" then {output_config: {effort: $effort}} else {} end)
+     + { messages: anthropic_messages }
      + (if (.tools // [] | length) > 0 then
           { tools: [.tools[] | {name: .function.name, description: .function.description, input_schema: .function.parameters}] }
         else {} end)
@@ -2367,13 +2891,20 @@ api_call_type_messages() {
         -H "x-api-key: ${PROVIDER_API_KEY}" \
         -H "anthropic-version: ${version}" \
         -A "$USER_AGENT" \
-        -d @- <<< "$payload" | jq -rc .
+        -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
 }
 
 api_call() {
   local payload="$1"
   local url="$2"
   local -a curl_opts ; curl_opts=("-sSL")
+  local local_url=""
+
+  # Local backends: their own URL (the endpoint override below applies to it)
+  case $BACKEND in
+    ollama) local_url="$OLLAMA_API_URL" ;;
+    llamacpp) local_url="$LLAMA_CPP_API_URL" ;;
+  esac
 
   # Apply defined local model settings
   if [[ ! $BACKEND == "external" ]]; then
@@ -2383,21 +2914,31 @@ api_call() {
     # Define right model settings
     set_model_settings "$active_model"
 
+    # Per-model endpoint (models.json "url", e.g. "v1/systemone") -- required for decision models
+    # (was tested on MODEL_URL, never set, and applied to $url, never used by local backends)
+    if [[ -n $MODEL_ENDPOINT && $MODEL_ENDPOINT != "null" ]]; then
+      local_url="${local_url%/v1/chat/completions}/${MODEL_ENDPOINT#/}"
+    fi
+
     # Apply model settings on-the-fly — ONE jq pass, and tolerant to undefined values.
     # PREVIOUS BEHAVIOUR (bug, fixed 2026-09-11): the four assignments were chained
     # separately, so an empty value produced an invalid jq program (`.min_p = `)
     # whose error was swallowed by 2>/dev/null → stdout empty → **the whole payload
     # was WIPED**. `MODEL_MIN_P` has no `.default` fallback, so it was empty for every
     # local model except LiquidAI/LFM2.5-VL-1.6B-GGUF.
+    #
+    # TODO: Add missing 'audio_*' and 'card' proper support.
     payload=$(jq -rc \
       --argjson t "${MODEL_TEMP:-null}" \
-      --argjson k "${MODEL_TOP_K:-null}" \
-      --argjson p "${MODEL_MIN_P:-null}" \
+      --argjson tk "${MODEL_TOP_K:-null}" \
+      --argjson tp "${MODEL_TOP_P:-null}" \
+      --argjson mp "${MODEL_MIN_P:-null}" \
       --argjson r "${MODEL_REP_PENALTY:-null}" \
-      'if $t != null then .temperature        = $t else . end
-     | if $k != null then .top_k              = $k else . end
-     | if $p != null then .min_p              = $p else . end
-     | if $r != null then .repetition_penalty = $r else . end' <<<"$payload" 2>/dev/null)
+      'if $t != null then .temperature         = $t else . end
+     | if $tk != null then .top_k              = $tk else . end
+     | if $tp != null then .top_p              = $tp else . end
+     | if $mp != null then .min_p              = $mp else . end
+     | if $r != null then .repetition_penalty  = $r else . end' <<<"$payload" 2>/dev/null)
   fi
 
   # Force non-streaming calls for all models / providers
@@ -2408,24 +2949,24 @@ api_call() {
   case $BACKEND in
     # Local Backend: Ollama
     ollama)
-      curl "${curl_opts[@]}" "${OLLAMA_API_URL}" \
+      curl "${curl_opts[@]}" "${local_url}" \
            -H "Content-Type: application/json" \
-           -d @- <<< "$payload" | jq -rc '.'
+           -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # Local Backend: llama.cpp
     llamacpp)
-      curl "${curl_opts[@]}" "${LLAMA_CPP_API_URL}" \
+      curl "${curl_opts[@]}" "${local_url}" \
            -H "Content-Type: application/json" \
            -H "Authorization: Bearer no-key" \
-           -d @- <<< "$payload" | jq -rc '.'
+           -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
     # External Backend: OpenRouter, Vercel, Mammouth AI
     external)
         # Call handler selector
         case $PROVIDER in
-          openai) api_call_type_responses "$payload" "$url" ;;
+          openai|xai) api_call_type_responses "$payload" "$url" ;;
           anthropic) api_call_type_messages "$payload" "$url" ;;
           *) api_call_type_completions "$payload" "$url" ;;
         esac
@@ -2465,7 +3006,7 @@ handle_response() {
     # /v1/responses — the assistant turn is REPLAYED as items by the reshape
     # (chat_to_responses_items: assistant + tool_calls -> 'function_call' items), so it is
     # persisted in canonical form as well. NO server-side chaining (see api_call_type_responses).
-    openai)
+    openai|xai)
       reasoning=$(jq -rc '[.output[] | select(.type=="reasoning") | .summary[]?.text] | join("")' <<<"$raw_res" 2>/dev/null)
       content=$(jq -rc '[.output[] | select(.type=="message") | .content[]? | select(.type=="output_text") | .text] | join("")' <<<"$raw_res" 2>/dev/null)
       tools=$(jq -rc '([.output[]? | select(.type=="function_call")] | if length > 0 then map({id: .call_id, name: .name, args: .arguments}) else empty end)' <<<"$raw_res" 2>/dev/null)
@@ -2500,11 +3041,16 @@ handle_response() {
       reasoning=$(jq -rc '.content[] | select(.type=="thinking") | .thinking' <<<"$raw_res" 2>/dev/null)
       content=$(jq -rc '[.content[] | select(.type=="text") | .text] | join("")' <<<"$raw_res" 2>/dev/null)
       tools=$(jq -rc '([.content[]? | select(.type=="tool_use")] | if length > 0 then map({id: .id, name: .name, args: (.input | tostring)}) else empty end)' <<<"$raw_res" 2>/dev/null)
+      # A declined request is HTTP 200 with stop_reason "refusal" and no text: say so
+      refusal=$(jq -rc 'if .stop_reason == "refusal" then "Request declined by the provider"
+        + (if .stop_details.category then " (" + .stop_details.category + ")" else "" end)
+        + (if .stop_details.explanation then ": " + .stop_details.explanation else "" end)
+        else empty end' <<<"$raw_res" 2>/dev/null)
     ;;
 
     # /v1/chat/completions — default for other providers
     *)
-      # 2026-09-12 — "cadeau empoisonné" (openrouter_free -> Cohere 400): a loose provider may
+      # 2026-09-12 — "poisoned gift" (openrouter_free -> Cohere 400): a loose provider may
       # return tool_calls[].function.arguments as a JSON OBJECT instead of a stringified JSON
       # object. This message is replayed VERBATIM on the wire (L2302) and persisted to disk
       # (L2304), so ONE lax provider poisons the entire fallback cascade:
@@ -2529,6 +3075,7 @@ build_tool_result() {
   local id="$1"
   local name="$2"
   local content_file="$3"
+
   # Build the tool result message in TWO shapes, each written to a temp file and read
   # back with --rawfile. The tool output can be huge; --arg would blow past the OS
   # argv limit. Nothing here uses --arg for content anymore (2026-09-12: the degraded
@@ -2539,7 +3086,7 @@ build_tool_result() {
   #
   case $PROVIDER in
     # /v1/responses
-    openai)
+    openai|xai)
       jq -rc -n \
          --arg id "$id" \
          --rawfile content "$content_file" \
@@ -2574,7 +3121,7 @@ build_tool_result() {
     [[ -s $safe_content ]] || printf '%s' "(Error reading tool output)" > "$safe_content"
     case $PROVIDER in
       # /v1/responses
-      openai)
+      openai|xai)
         jq -rc -n \
            --arg id "$id" \
            --rawfile content "$safe_content" \
@@ -2631,8 +3178,8 @@ get_credit_balance() {
   # Check if provider key is valid before use
   [[ -z $provider_key ]] && return 1
 
-  # Add required arguments when TOR is enabled
-  [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
+  # Route through Tor: master switch AND the TARGET provider's own field
+  provider_uses_tor "$active_provider" && curl_opts+=("-x" "$TOR_PROXY")
 
   # Provider selector
   if [[ $BACKEND == "external" ]]; then
@@ -2680,11 +3227,8 @@ get_provider_models() {
   local -a curl_opts ; curl_opts=("-fsSL" "--connect-timeout" "10" "--max-time" "30")
   local url key version
 
-  # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
-  [[ $target_provider == "groq" || $target_provider == "infomaniak" ]] && USE_TOR=false
-
-  # Add required arguments when TOR is enabled
-  [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
+  # Route through Tor: master switch AND the TARGET provider's own field
+  provider_uses_tor "$target_provider" && curl_opts+=("-x" "$TOR_PROXY")
 
   # Check provider
   if [[ -z $target_provider ]]; then
@@ -2764,6 +3308,7 @@ get_provider_models() {
 # -----------------------------------------------------------------------------
 normalize_provider_models() {
   local provider="$1"
+
   case "$provider" in
     anthropic)
       jq -r '.data[] | [ .id, (.display_name // "-"), (.max_input_tokens // "-"), "-", "-",
@@ -3220,7 +3765,7 @@ run_inference_loop() {
       done < <(jq -j '.[] | .id, "\u0000", .name, "\u0000", .args, "\u0000"' <<<"$tools" 2>/dev/null)
 
       # Inject visual feedback if any images or videos were generated
-      # '$save_to_history' as been added to gate to avoid triggering the fallback sequence
+      # '$save_to_history' has been added to gate to avoid triggering the fallback sequence
       # during the heartbeat process (memory consolidation). During this process, '$save_to_history'
       # is set to 'false' instead of 'true' during normal chat process.
       if [[ $save_to_history == "true" && (( ${#detected_medias[@]} -gt 0 )) ]]; then
@@ -3339,6 +3884,7 @@ run_inference_loop() {
         {
           echo ; draw_symmetric_header "SYSTEM METRICS" "${CLR_B_BLACK}" "${CLR_B_BLACK}"
           echo -e "${CLR_B_CYAN}Tokens Used:${ANSI_RESET} ${CLR_B_WHITE}${total_tok}${ANSI_RESET}  (Prompt: ${prompt_tok} | Cached: ${cached_tok} | Response: ${comp_tok} | Thinking: ${reasoning_tok})"
+          [[ -n $cost && $PROVIDER == "liquid" ]] && cost="$cost USD"   # Minor fix for 'liquid' provider
           [[ -z $cost && -n $raw_cost && ! $raw_cost == "null" ]] && cost="$raw_cost USD"
           [[ -n $cost && ! "$cost" == "null" ]] && echo -e "${CLR_B_CYAN}Cost:${ANSI_RESET} ${CLR_B_GREEN}${cost}${ANSI_RESET}"
           if [[ -n $balance && ! "$balance" == "null" ]]; then
@@ -3454,7 +4000,8 @@ clear_memory() {
   echo -e "  What dynamic cache do you want to wipe?\n"
   echo -e "  [${CLR_B_GREEN}1${ANSI_RESET}] ${ANSI_BOLD}Long-Term Memory Folder${ANSI_RESET} (data/memory/)"
   echo -e "  [${CLR_B_GREEN}2${ANSI_RESET}] ${ANSI_BOLD}Active Chat Logs${ANSI_RESET} (messages.json)"
-  echo -e "  [${CLR_B_GREEN}3${ANSI_RESET}] ${CLR_B_RED}Wipe All${ANSI_RESET}\n"
+  echo -e "  [${CLR_B_GREEN}3${ANSI_RESET}] ${CLR_B_RED}Wipe All${ANSI_RESET}"
+  echo -e "  [${CLR_B_GREEN}4${ANSI_RESET}] ${ANSI_BOLD}Exit${ANSI_RESET}\n"
   read -rp "  Select Option: " USER_CHOICE
   [[ -z $USER_CHOICE ]] && error "No selection given. Safe abort."
 
@@ -3468,6 +4015,8 @@ clear_memory() {
     rm -rf "${DATA_STORE}/memory"/*
     rm -f "${DATA_STORE}/messages.json"
     log_success "All memory and chat logs successfully wiped."
+  elif [[ $USER_CHOICE == 4 ]]; then
+    return 0
   else
     log_warn "Invalid selection: $USER_CHOICE"
   fi
@@ -3505,7 +4054,7 @@ Take as many tool calls as you need. When you are fully done organizing and savi
   # Prepend the system instruction with bootstrapped memory
   dynamic_system=$(get_system_prompt 2>/dev/null)
 
-  # Write generated system prompte to temporary file to avoid reaching arg limit of 'jq'
+  # Write generated system prompt to temporary file to avoid reaching arg limit of 'jq'
   printf "%s" "$dynamic_system" > "$TEMP_PAYLOAD_SYSTEM"
   PAYLOAD_MESSAGES=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$ALL_MESSAGES" 2>/dev/null)
 
@@ -3583,7 +4132,9 @@ send_message() {
       local file_content ; file_content=$(<"$EXTERNAL_FILE_LOADED")
       local filename="${EXTERNAL_FILE_LOADED##*/}"
       local fileext="${EXTERNAL_FILE_LOADED##*.}"
-      user_content="Request: ${prompt}\nFile: ${filename}\nContent:\n\`\`\`${fileext}\n${file_content}\n\`\`\`\n"
+      # Keeps the [AUTH:...] provenance tag (rules.md) and REAL newlines ("\n" stayed literal)
+      local nl=$'\n'
+      user_content="[AUTH:$AUTH_TAG] Request: ${prompt} (${timestamp})${nl}File: ${filename}${nl}Content:${nl}\`\`\`${fileext}${nl}${file_content}${nl}\`\`\`${nl}"
       log_brain "Injected file in context: ${CLR_B_WHITE}${EXTERNAL_FILE_LOADED##*/}${ANSI_RESET}"
       unset EXTERNAL_FILE_LOADED    # Remove this line if it creates issue and rely on the '/unload' command to remove the injected file
     fi
@@ -3611,7 +4162,8 @@ send_message() {
   if [[ $IS_MEDIA == true ]]; then
     local media_type="image_url"
     [[ $mime_type == video/* ]] && media_type="video_url"
-    printf '%s' "$prompt" > "$TEMP_PAYLOAD_USER"
+    # The text part carries the [AUTH:...] provenance tag like any typed message
+    printf '%s' "$user_content" > "$TEMP_PAYLOAD_USER"
     PAYLOAD_MESSAGES=$(jq -rc \
       --rawfile prompt "$TEMP_PAYLOAD_USER" \
       --arg mime "$mime_type" \
@@ -3631,7 +4183,7 @@ send_message() {
     PAYLOAD_MESSAGES=$(jq -rc --rawfile user "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $user}]' <<<"$ALL_MESSAGES" 2>/dev/null)
   fi
 
-  # Write generated system prompte to temporary file to avoid reaching arg limit of 'jq'
+  # Write generated system prompt to temporary file to avoid reaching arg limit of 'jq'
   printf "%s" "$dynamic_system" > "$TEMP_PAYLOAD_SYSTEM"
   PAYLOAD_MESSAGES=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$PAYLOAD_MESSAGES" 2>/dev/null)
 
@@ -3672,7 +4224,6 @@ send_message() {
 
 serve() {
   set_console_title "${SCRIPT_FILE}: Server Mode."
-  # TODO: Add 'whisper' mode
   case $SERVER_MODE in
     ollama)
       log_info "Starting Ollama Server..."
@@ -3693,22 +4244,42 @@ serve() {
       local -a opt_args ; opt_args=()
       [[ -n $LISTEN_HOST ]] && opt_args+=("--host" "$LISTEN_HOST")
       [[ -n $LISTEN_PORT ]] && opt_args+=("--port" "$LISTEN_PORT")
-      LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-      llama-server \
-        "${opt_args[@]}" \
-        --models-max 1 \
-        --models-autoload \
-        --jinja \
-        --swa-full \
-        -fa on \
-        -c "$MAX_CONTEXT" \
-        -t "$MAX_CORES" \
-        -tb "$MAX_CORES" \
-        -b "$MAX_BATCH_SIZE" \
-        -ub "$MAX_BATCH_SIZE" \
-        -ctk "$QUANTIZATION" \
-        -ctv "$QUANTIZATION" \
-        --timeout "$MAX_TIMEOUT"
+      [[ -n $MODEL_BATCH_SIZE ]] && MAX_BATCH_SIZE="$MODEL_BATCH_SIZE"
+      if [[ -n $(command -v llama 2>/dev/null) ]]; then
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama serve \
+          "${opt_args[@]}" \
+          --models-max 1 \
+          --models-autoload \
+          --jinja \
+          --swa-full \
+          -fa on \
+          -c "$MAX_CONTEXT" \
+          -t "$MAX_CORES" \
+          -tb "$MAX_CORES" \
+          -b "$MAX_BATCH_SIZE" \
+          -ub "$MAX_BATCH_SIZE" \
+          -ctk "$QUANTIZATION" \
+          -ctv "$QUANTIZATION" \
+          --timeout "$MAX_TIMEOUT"
+      else
+        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
+        llama-server \
+          "${opt_args[@]}" \
+          --models-max 1 \
+          --models-autoload \
+          --jinja \
+          --swa-full \
+          -fa on \
+          -c "$MAX_CONTEXT" \
+          -t "$MAX_CORES" \
+          -tb "$MAX_CORES" \
+          -b "$MAX_BATCH_SIZE" \
+          -ub "$MAX_BATCH_SIZE" \
+          -ctk "$QUANTIZATION" \
+          -ctv "$QUANTIZATION" \
+          --timeout "$MAX_TIMEOUT"
+      fi
     ;;
     whispercpp)
       log_info "Starting High-Performance whisper.cpp Server..."
@@ -4002,8 +4573,8 @@ run_agent() {
   log
   log "${CLR_B_CYAN}══════════════════════════════════════════════════════════════════════${ANSI_RESET}"
   log "${CLR_B_GREEN}${ICON_AI} $AI_NAME — Autonomous Mode Active${ANSI_RESET}"
-  log "${CLR_DIM}• Listenning on P2P JarNet (autonomous responses to peers)${ANSI_RESET}"
-  log "${CLR_DIM}• Background memory maintainance & consolidation${ANSI_RESET}"
+  log "${CLR_DIM}• Listening on P2P JarNet (autonomous responses to peers)${ANSI_RESET}"
+  log "${CLR_DIM}• Background memory maintenance & consolidation${ANSI_RESET}"
   log "${CLR_DIM}• Press ${CLR_B_YELLOW}[Enter]${CLR_DIM} or ${CLR_B_YELLOW}[c]${CLR_DIM} to take control back (Chat Mode)${ANSI_RESET}"
   log "${CLR_DIM}• Press ${CLR_B_RED}[q]${CLR_DIM} to quit.${ANSI_RESET}"
   log "${CLR_B_CYAN}══════════════════════════════════════════════════════════════════════${ANSI_RESET}"
@@ -4351,7 +4922,10 @@ parse_cli_args() {
       --speech|speech) SPEECH_PROVIDER="${2:-}" ; shift 2 ;;
       --model|model) USER_MODEL="${2:-}" ; shift 2 ;;
       --thinking|thinking) REASONING_DISPLAY="${2:-}" ; shift 2 ;;
-      --effort|effort) REASONING_EFFORT="${2:-}" ; shift 2 ;;
+      --effort|effort)
+        is_valid_effort "${2:-}" || error "Unsupported reasoning effort '${2:-}' — supported: ${REASONING_EFFORT_LEVELS[*]}"
+        REASONING_EFFORT="${2:-}" ; shift 2
+      ;;
       --memory|memory) MEMORY_STRUCTURE_TYPE="${2:-}" ; shift 2 ;;
       --detect|detect) DETECT_MODE="${2:-}" ; shift 2 ;;
       --mode|mode) RUN_MODE="${2:-}" ; shift 2 ;;
@@ -4453,11 +5027,8 @@ init_core() {
   # Call Tor network handler
   [[ $USE_TOR == true ]] && handle_tor
 
-  # Disable Tor routing explicitely for Groq and Infomaniak (They hates it the vilains lol)
-  if [[ $BACKEND == "external" && ( $PROVIDER == "groq" || $PROVIDER == "infomaniak" ) ]]; then
-    USE_TOR=false
-    log_warn "Tor privacy tunnel disabled for this provider."
-  fi
+  # Providers refusing Tor are reached directly through their own "tor" field
+  notify_tor_user
 
   # Load API keys only for external backend
   if [[ $BACKEND == "external" && $PROVIDER_API_AUTH == true ]]; then
@@ -4485,56 +5056,7 @@ init_core() {
 
   # Download models when necessary
   [[ ! $BACKEND == "external" && ! $RUN_MODE == "server" ]] && PULL_MODELS=true
-  if [[ $PULL_MODELS == true ]]; then
-    # Backend Selector
-    case $BACKEND in
-      # Local Backend: Ollama
-      ollama)
-        # Downloading models for ollama
-        log_info "Preloading required local models for Ollama server..."
-        log_info "Preloading '${CHAT_MODEL}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${CHAT_MODEL}"
-        log_info "Preloading '${VISION_MODEL}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${VISION_MODEL}"
-        log ; log_info "Preloading '${OLLAMA_ROUTER}:${quant_upper}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_ROUTER}:${quant_upper}"
-        log ; log_info "Preloading '${OLLAMA_ARCHITECT}:${quant_upper}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_ARCHITECT}:${quant_upper}"
-        log ; log_info "Preloading '${OLLAMA_CODER}:${quant_upper}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_CODER}:${quant_upper}"
-        log ; log_info "Preloading '${OLLAMA_JUDGE}:${quant_upper}'...\n"
-        OLLAMA_MODELS="$OLLAMA_CACHE" ollama pull "${OLLAMA_JUDGE}:${quant_upper}"
-        log ; log_success "All required local Ollama models preloaded successfully."
-      ;;
-
-      # Local Backend: llama.cpp
-      llamacpp)
-        # Downloading models for llama.cpp
-        log_info "Preloading required local models for llama.cpp server..."
-        log_info "Preloading '${CHAT_MODEL}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${CHAT_MODEL}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_info "Preloading '${VISION_MODEL}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${VISION_MODEL}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_info "Preloading '${LLAMA_CPP_ROUTER}:${quant_upper}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${LLAMA_CPP_ROUTER}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_info "Preloading '${LLAMA_CPP_ARCHITECT}:${quant_upper}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${LLAMA_CPP_ARCHITECT}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_info "Preloading '${LLAMA_CPP_CODER}:${quant_upper}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${LLAMA_CPP_CODER}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_info "Preloading '${LLAMA_CPP_JUDGE}:${quant_upper}'..."
-        LLAMA_CACHE="$LLAMA_CPP_CACHE" \
-        llama-cli -hf "${LLAMA_CPP_JUDGE}:${quant_upper}" -c $MIN_CONTEXT --simple-io --no-warmup -st -n 1 -p hello &>/dev/null ; sleep 1
-        log_debug "Reloading llama.cpp GGUF models cache..."
-        curl -sSL "${LLAMA_CPP_API_SRV}/models?reload=1" &>/dev/null || error "Failed to reload llama.cpp GGUF models cache."
-        log ; log_success "All required local llama.cpp models preloaded successfully."
-      ;;
-    esac
-  fi
+  [[ $PULL_MODELS == true ]] && download_local_models
 }
 
 # -----------------------------------------------------------------------------

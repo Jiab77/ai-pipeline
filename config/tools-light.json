@@ -784,7 +784,13 @@
       "description": "Start or report a desktop-control session. The user must approve the portal request. Check desktop_status until the session is ready before sending input. Does not grant permission to act beyond the user's request.",
       "parameters": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "lifetime": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional session lifetime in minutes, for a short task. It can only shorten the limit set by the user, never extend it."
+          }
+        }
       }
     }
   },

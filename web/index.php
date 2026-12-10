@@ -7,9 +7,9 @@
  * Provides live Cognitive Memory Explorer & system Telemetry HUD.
  * Fully Localized (i18n) Supporting dynamic English & French switching.
  *
- * Architect: Jiab77
- * AI Sorcerer: Jarvis (The PHP Noob)
- * Version: 0.0.2
+ * Author: Jiab77
+ * Collaborators: Jarvis / Claude
+ * Version: 0.0.3
  */
 
 // Load Fat-Free Framework Core
@@ -17,6 +17,22 @@ require_once __DIR__ . '/lib/fatfree-core/base.php';
 
 define('PROJECT_ROOT', dirname(realpath(__DIR__)));
 define('WEB_ROOT', PROJECT_ROOT . '/web');
+
+// Same-origin guard for the local API. Binding to 127.0.0.1 does not stop CSRF:
+// any page open in the browser can send a "simple" text/plain POST to it, with
+// no CORS preflight. A JSON content type forces that preflight (which this
+// server never answers), and a foreign Origin is refused outright.
+function aide_same_origin($requireJson) {
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($origin !== '' && $origin !== 'http://' . $host && $origin !== 'https://' . $host) {
+        return false;
+    }
+    if ($requireJson && stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
+        return false;
+    }
+    return true;
+}
 
 // Init
 $f3 = \Base::instance();
@@ -441,12 +457,19 @@ $f3->route('GET /api/memory/content', function($f3) {
 $f3->route('POST /api/memory/save', function($f3) {
     header('Content-Type: application/json');
 
+    if (!aide_same_origin(true)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Cross-origin or non-JSON request refused.']);
+        exit;
+    }
+
     $data = json_decode($f3->get('BODY'), true);
     $path = $data['path'] ?? '';
     $content = $data['content'] ?? '';
 
     // STRICT SECURITY SANITIZATION (Prevent Directory Traversal RCE)
-    if (empty($path) || (strpos($path, 'data/memory/') !== 0 && strpos($path, 'data/skills/') !== 0) || strpos($path, '..') !== false) {
+    // Writes are limited to the .md files the explorer lists (GET /api/memory)
+    if (empty($path) || (strpos($path, 'data/memory/') !== 0 && strpos($path, 'data/skills/') !== 0) || strpos($path, '..') !== false || substr($path, -3) !== '.md') {
         echo json_encode(['error' => 'Unauthorized or invalid file path.']);
         exit;
     }
@@ -1348,7 +1371,7 @@ $f3->route('GET /', function($f3) {
                     </div>
                 `);
 
-                // Instatiate visual skeleton preview cards while loading content
+                // Instantiate visual skeleton preview cards while loading content
                 $('#editor-preview').html(`
                     <div class="ui placeholder inverted" style="background: transparent;">
                         <div class="header">
@@ -1413,7 +1436,7 @@ $f3->route('GET /', function($f3) {
                     success: function(res) {
                         $btn.removeClass('loading').prop('disabled', false);
                         if (res.success) {
-                            // Flash premium sémantique inline success label inside breadcrumb
+                            // Flash premium semantic inline success label inside breadcrumb
                             $('#editor-active-file-title').append(' <span class="ui label tiny green animated flash" style="vertical-align: middle;"><i class="check icon"></i> Saved</span>');
                             setTimeout(() => {
                                 $('#editor-active-file-title').find('.label').fadeOut(400, function() { $(this).remove(); });
@@ -1581,7 +1604,7 @@ $f3->route('GET /', function($f3) {
             });
 
             $('#btn-scratchpad-clear').click(function() {
-                // Instanciate beautiful FUI dynamic toast modal confirmation
+                // Instantiate beautiful FUI dynamic toast modal confirmation
                 $('body').toast({
                     class: 'warning',
                     title: 'Clear Scratchpad?',

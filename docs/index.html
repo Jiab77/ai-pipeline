@@ -83,6 +83,8 @@
     border: 1px solid rgba(0,181,173,0.2); color: #9ca3af;
     white-space: nowrap;
   }
+  .badge a { color: #6b7280; text-decoration: none; }
+  .badge a:hover { color: #00b5ad; }
 
   /* ── Quick Start ── */
   .quickstart {
@@ -170,7 +172,7 @@
     <div class="card">
       <div class="icon">🔌</div>
       <h2>17 Providers, Zero Lock-In</h2>
-      <p>Anthropic, OpenAI, DeepSeek, Groq, X.AI, Z.AI, Kimi, Venice, OpenRouter, Vercel, CyberNeurova, Mammouth, HuggingFace, and more. One API format, one pipeline. If a provider goes down, another takes over — automatically.</p>
+      <p>Anthropic, OpenAI, DeepSeek, Groq, X.AI, Z.AI, Venice, OpenRouter, Vercel, CyberNeurova, Mammouth, HuggingFace, and more. Different APIs, one pipeline. If a provider goes down, another takes over — automatically.</p>
       <div class="cmd-line">
         <span class="cmd">/provider openrouter</span>
         <span class="cmd">/fallback groq</span>
@@ -180,9 +182,9 @@
     <!-- Card 3: Tools -->
     <div class="card">
       <div class="icon">🛠️</div>
-      <h2>35 Built-In Tools, $0 Extra</h2>
+      <h2>38 Built-In Tools, $0 Extra</h2>
       <ul>
-        <li>desktop_* &mdash; N/A</li>
+        <li>desktop_* &mdash; GNOME / KDE desktop control</li>
         <li>jarnet_* &mdash; Tor v3 P2P agent network</li>
         <li>speech &amp; voice &mdash; local STT &amp; TTS</li>
         <li>media &mdash; image, video, vision &amp; avatar</li>
@@ -191,7 +193,7 @@
         <li>read, write, edit, diff &amp; shell</li>
       </ul>
       <p style="margin-top:0.5rem; font-size:0.82rem; color:#6b7280;">
-        The same features providers charge $10–25/1K calls for. Free.
+        Runs locally. No extra fee per tool call.
       </p>
     </div>
 
@@ -206,10 +208,11 @@
     <span class="badge">🎙️ Voice loop (Alt+V)</span>
     <span class="badge">🔒 Deny-by-default</span>
     <span class="badge">🧠 Persistent memory</span>
-    <span class="badge">🎨 Multimodal v2 engines</span>
+    <span class="badge">🎨 Multimodal v3 engines</span>
     <span class="badge">👁️ Vision auto-fallback</span>
     <span class="badge">📱 Termux + CDP mobile</span>
     <span class="badge">🐧 Linux / macOS / WSL</span>
+    <span class="badge">🌐 Runs in the browser (<a href="https://unkernel.dev">Unkernel</a>)</span>
   </div>
 
   <!-- ── Quick Start ── -->
@@ -217,13 +220,19 @@
     <h2>Quick Start</h2>
     <div class="code-block">
       <p>
-        <span class="cmt"># Install directly</span><br>
-        <span class="grn">curl -sSL</span> https://raw.githubusercontent.com/jiab77/ai-pipeline/main/install.sh <span class="dim">|</span> <span class="grn">bash</span>
+        <span class="cmt"># Try it without installing: open https://unkernel.dev, then in its terminal</span><br>
+        <span class="grn">curl -fsSL</span> https://raw.githubusercontent.com/jiab77/ai-pipeline/main/install.sh <span class="dim">|</span> <span class="grn">bash</span>
       </p>
       <br>
       <p>
-        <span class="cmt"># And run it</span><br>
-        <span class="grn">aide</span> help
+        <span class="cmt"># Same one-liner on Linux, macOS, WSL or Termux, then run it</span><br>
+        <span class="grn">aide</span>
+      </p>
+      <br>
+      <p>
+        <span class="cmt"># Check dependencies, or update later</span><br>
+        <span class="grn">~/ai-pipeline/install.sh</span> --check<br>
+        <span class="grn">~/ai-pipeline/install.sh</span> --update
       </p>
       <br>
       <p>
@@ -263,6 +272,7 @@
   <div class="actions">
     <a href="https://github.com/jiab77/ai-pipeline" class="btn btn-primary">View on GitHub</a>
     <a href="#quickstart" class="btn btn-ghost">Quick Start</a>
+    <a href="https://github.com/jiab77/ai-pipeline#-try-it-in-your-browser" class="btn btn-ghost">Try in your browser</a>
   </div>
 
   <!-- ── Footer ── -->

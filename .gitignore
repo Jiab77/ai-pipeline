@@ -18,7 +18,7 @@ models/
 pre-release/
 # skills/
 tools/web-browse/tests/
-tests/
+tests/archives/
 
 # Files that must never be published
 providers.biollm.json

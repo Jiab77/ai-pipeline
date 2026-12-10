@@ -7,8 +7,8 @@
 # dispatches them to local handlers with path and execution safeguards.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.9.0
+# Collaborators: Jarvis / Claude
+# Version: 0.9.1
 # ==============================================================================
 # ------------------------------------------------------------------------------
 # AUDIT CHANGELOG:
@@ -35,7 +35,7 @@ USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 # SOCKS_PROXY="socks5://${TOR_HOST}:${TOR_PORT}"
 
 # Select engine version
-ENGINE_VERSION="${ENGINE_VERSION:-.v2}"
+ENGINE_VERSION="${ENGINE_VERSION:-.v3}"
 
 # Avoid killing commands too soon
 DEFAULT_EXEC_TIMEOUT=60
@@ -563,16 +563,21 @@ apply_diff() {
   # Avoid patching core pipeline files while running. Diff targets live inside
   # JSON-escaped headers (--- a/... +++ b/...), so unescape, extract every
   # target path and resolve it canonically before guarding.
-  local diff_path resolved_target
+  # `patch -p1` strips the FIRST path component, whatever it is (not only a/ or
+  # b/): check the path as written AND as -p1 will see it, or "--- x/core.sh"
+  # slips through.
+  local diff_path target resolved_target
   while IFS= read -r diff_path; do
     [[ -z $diff_path ]] && continue
-    resolved_target=$(_realpath "$diff_path")
-    case "$resolved_target" in
-      "${SCRIPT_DIR}/core.sh"|"${SCRIPT_DIR}/cli.sh"|"${SCRIPT_DIR}/tools.sh"|"${ENG_DIR}/image${ENGINE_VERSION}.sh"|"${ENG_DIR}/video${ENGINE_VERSION}.sh"|"${ENG_DIR}/voice${ENGINE_VERSION}.sh"|"${ENG_DIR}/speech${ENGINE_VERSION}.sh")
-        die "Dear model, don't try to patch core pipeline files, they are not made for that. Thank you."
-      ;;
-    esac
-  done < <(sed 's/\\n/\n/g' <<< "$FUNC_ARGS" | grep -E '^(---|\+\+\+|\*\*\*) ' | awk '{print $2}' | sed -E 's#^[ab]/##')
+    for target in "$diff_path" "${diff_path#*/}"; do
+      resolved_target=$(_realpath "$target")
+      case "$resolved_target" in
+        "${SCRIPT_DIR}/core.sh"|"${SCRIPT_DIR}/cli.sh"|"${SCRIPT_DIR}/tools.sh"|"${ENG_DIR}/image${ENGINE_VERSION}.sh"|"${ENG_DIR}/video${ENGINE_VERSION}.sh"|"${ENG_DIR}/voice${ENGINE_VERSION}.sh"|"${ENG_DIR}/speech${ENGINE_VERSION}.sh")
+          die "Dear model, don't try to patch core pipeline files, they are not made for that. Thank you."
+        ;;
+      esac
+    done
+  done < <(sed 's/\\n/\n/g' <<< "$FUNC_ARGS" | grep -E '^(---|\+\+\+|\*\*\*) ' | awk '{print $2}')
 
   # Extract the unified diff from the tool arguments
   diff_content=$(jq -r '.diff // empty' <<< "$FUNC_ARGS")
@@ -955,7 +960,7 @@ get_providers() {
     {
       active: (if $active == "" then null else $active end),
       providers: [
-        to_entries[] |
+        to_entries[] | select(.value.status != "disabled") |
         {
           id: .key,
           active: (.key == $active),
@@ -1311,7 +1316,16 @@ jarnet_wait() {
 # 33. Manage desktop control service
 manage_desktop() {
   case $1 in
-    start|stop) "$DSK_HANDLER" "$1" ;;
+    start)
+      local cap="${DESKTOP_LIFETIME:-30}" min
+      min=$(jq -r '.lifetime // empty' <<< "$FUNC_ARGS" 2>/dev/null)
+      if [[ $min =~ ^[1-9][0-9]*$ ]] && { (( cap == 0 )) || (( min < cap )); }; then
+        "$DSK_HANDLER" start --lifetime "$min"
+      else
+        "$DSK_HANDLER" start    # The user's limit (or none) applies
+      fi
+    ;;
+    stop) "$DSK_HANDLER" "$1" ;;
     status) "$DSK_HANDLER" "$1" 2>&1 ;;
     *) die "Unknown desktop lifecycle action." ;;
   esac

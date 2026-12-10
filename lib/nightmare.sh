@@ -7,8 +7,8 @@
 # transformation with Base82. This is form obfuscation, not cryptography.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 1.0.0
+# Collaborators: Jarvis / Claude
+# Version: 1.0.1
 #
 # Contract:
 #   nm_enc_stream — Encode stdin to Nightmare format on stdout.
@@ -63,13 +63,19 @@ NIGHTMARE_SH_LOADED=1
 # Hex: `od` replaces `xxd` (POSIX, present on Termux / macOS / Linux).
 nm_hex_enc_stream() { od -An -v -tx1 | tr -d ' \n'; }
 
-# Unhex: `printf '%b'` expands the \xNN escapes. Odd length = loud failure
-# (see the header).
+# Unhex: `printf '%b'` expands the \xNN escapes. Odd length or a non-hex
+# character = loud failure (see the header). Without the character check,
+# `printf '%b'` printed "\xzz" verbatim and returned 0: about half of the
+# legacy (plain base64) master keys then "decoded" as Nightmare.
 nm_hex_dec_stream() {
     local h
     h=$(tr -d '[:space:]')
     if (( ${#h} % 2 != 0 )); then
         printf 'nightmare.sh: invalid hex (odd length: %d)\n' "${#h}" >&2
+        return 1
+    fi
+    if [[ $h == *[!0-9a-fA-F]* ]]; then
+        printf 'nightmare.sh: invalid hex (non-hex character)\n' >&2
         return 1
     fi
     printf '%b' "$(printf '%s' "$h" | sed 's/\(..\)/\\x\1/g')"

@@ -1,0 +1,1749 @@
+{
+  "local": {
+    "name": "Local System",
+    "status": "stable",
+    "auth": false,
+    "tor": false,
+    "protocol": "openai-chat",
+    "default": {
+      "memory": "index",
+      "model": "LiquidAI/LFM3-1.7B-GGUF",
+      "max_tokens": 16384,
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "voice": {
+      "tts": {
+        "protocol": "local-tts",
+        "voices": {
+          "male": "+m3",
+          "female": "+f2",
+          "neutral": ""
+        }
+      },
+      "stt": {
+        "protocol": "local-stt",
+        "default": "whisper.cpp",
+        "models": [
+          "whisper.cpp"
+        ]
+      }
+    }
+  },
+  "anthropic": {
+    "name": "Anthropic",
+    "status": "experimental",
+    "auth": true,
+    "tor": true,
+    "protocol": "anthropic-messages",
+    "api": "https://platform.claude.com/docs/en/api/messages/create",
+    "url": "https://api.anthropic.com/v1/messages",
+    "claude_url": "https://api.anthropic.com",
+    "models": "https://api.anthropic.com/v1/models",
+    "keys": "https://platform.claude.com/settings/keys",
+    "docs": {
+      "base": "https://platform.claude.com/docs",
+      "intro": "/en/get-started",
+      "models": "/en/api/models/list",
+      "files": [
+        "/en/api/http/beta/files/upload",
+        "/en/api/http/beta/files/list",
+        "/en/api/http/beta/files/download",
+        "/en/api/http/beta/files/retrieve_metadata",
+        "/en/api/http/beta/files/delete"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 128000,
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    },
+    "version": "2023-06-01"
+  },
+  "cyberneurova": {
+    "name": "CyberNeurova",
+    "status": "experimental",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://cyberneurova.com/api",
+    "url": "https://openroute.cyberneurova.com/v1/chat/completions",
+    "models": "https://openroute.cyberneurova.com/v1/models",
+    "keys": "https://openroute.cyberneurova.com/account/keys",
+    "docs": {
+      "base": "https://cyberneurova.com/docs",
+      "intro": "/getting-started",
+      "models": "/models",
+      "chat": "/chat",
+      "vision": "/vision"
+    },
+    "default": {
+      "memory": "index",
+      "model": "cyberneurova/glm5.3",
+      "vision": true,
+      "image": true,
+      "edit": false,
+      "video": true,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://api.cyberneurova.ai/v1/images/generations",
+        "default": "artemis-img",
+        "models": [
+          "artemis-img"
+        ],
+        "options": [
+          "size"
+        ]
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "cyberneurova-jobs",
+        "endpoint": "https://api.cyberneurova.ai/v1/videos/generations",
+        "status": "https://api.cyberneurova.ai/v1/videos/status",
+        "download": "https://api.cyberneurova.ai/v1/videos",
+        "default": "artemis-vid",
+        "models": [
+          "artemis-vid"
+        ]
+      }
+    }
+  },
+  "deepseek": {
+    "name": "DeepSeek",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "url": "https://api.deepseek.com/chat/completions",
+    "claude_url": "https://api.deepseek.com/anthropic",
+    "models": "https://api.deepseek.com/models",
+    "keys": "https://platform.deepseek.com/api_keys",
+    "docs": {
+      "base": "https://api-docs.deepseek.com/",
+      "intro": "/",
+      "models": "/quick_start/pricing",
+      "files": "/guides/files_api",
+      "chat": "/api/create-chat-completion",
+      "vision": "/guides/vision"
+    },
+    "default": {
+      "memory": "full",
+      "model": "deepseek-flash",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    }
+  },
+  "groq": {
+    "name": "Groq",
+    "status": "stable",
+    "auth": true,
+    "tor": false,
+    "protocol": "openai-chat",
+    "api": "https://console.groq.com/docs/api-reference",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
+    "models": "https://api.groq.com/openai/v1/models",
+    "keys": "https://console.groq.com/keys",
+    "docs": {
+      "base": "https://console.groq.com/docs",
+      "intro": "/quickstart",
+      "models": "/models",
+      "chat": "/text-chat",
+      "vision": "/vision",
+      "voice": [
+        "/speech-to-text",
+        "/text-to-speech"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "qwen/qwen3.8-27b",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "voice": {
+      "tts": {
+        "protocol": "openai-speech",
+        "endpoint": "https://api.groq.com/openai/v1/audio/speech",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "output_modalities",
+              "values": [
+                "speech"
+              ]
+            }
+          ]
+        },
+        "default": "canopylabs/orpheus-v1-english",
+        "voices": {
+          "male": "troy",
+          "female": "autumn",
+          "neutral": "austin"
+        },
+        "formats": [
+          "wav"
+        ],
+        "limits": {
+          "max_text": 200
+        },
+        "docs": "https://console.groq.com/docs/text-to-speech"
+      },
+      "stt": {
+        "protocol": "openai-transcription",
+        "endpoint": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "output_modalities",
+              "values": [
+                "transcription"
+              ]
+            }
+          ]
+        },
+        "limits": {
+          "max_upload": 26214400
+        },
+        "docs": "https://console.groq.com/docs/speech-to-text"
+      }
+    }
+  },
+  "huggingface": {
+    "name": "Hugging Face",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://huggingface.co/docs/inference-providers/providers/hf-inference",
+    "url": "https://router.huggingface.co/v1/chat/completions",
+    "models": "https://router.huggingface.co/v1/models",
+    "inference": "https://huggingface.co/api/models?inference_provider=hf-inference",
+    "keys": "https://huggingface.co/settings/tokens",
+    "docs": {
+      "base": "https://huggingface.co/docs",
+      "intro": "/inference-providers/index",
+      "models": "https://huggingface.co/models?inference_provider=all",
+      "chat": "/inference-providers/tasks/chat-completion",
+      "images": "/inference-providers/tasks/text-to-image",
+      "vision": "/inference-providers/tasks/image-text-to-text",
+      "voice": "/inference-providers/tasks/automatic-speech-recognition",
+      "videos": "/inference-providers/tasks/text-to-video"
+    },
+    "default": {
+      "memory": "index",
+      "model": "moonshotai/Kimi-K3",
+      "vision": true,
+      "image": true,
+      "edit": false,
+      "video": true,
+      "voice": false,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "hf-image",
+        "endpoint": "https://router.huggingface.co/hf-inference/models",
+        "catalogue": {
+          "source": "inference",
+          "query": "&pipeline_tag=text-to-image",
+          "auth": false,
+          "filters": [
+            {
+              "field": "pipeline_tag",
+              "values": [
+                "text-to-image"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "voice": {
+      "stt": {
+        "protocol": "hf-binary",
+        "endpoint": "https://router.huggingface.co/hf-inference/models",
+        "catalogue": {
+          "source": "inference",
+          "query": "&pipeline_tag=automatic-speech-recognition",
+          "auth": false,
+          "filters": [
+            {
+              "field": "pipeline_tag",
+              "values": [
+                "automatic-speech-recognition"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "fal-queue",
+        "endpoint": "https://router.huggingface.co/fal-ai",
+        "mapping": "https://huggingface.co/api/models",
+        "default": "Wan-AI/Wan2.2-TI2V-5B",
+        "models": [
+          "Wan-AI/Wan2.2-TI2V-5B"
+        ]
+      },
+      "i2v": {
+        "protocol": "fal-queue",
+        "endpoint": "https://router.huggingface.co/fal-ai",
+        "mapping": "https://huggingface.co/api/models",
+        "default": "Wan-AI/Wan2.2-I2V-A14B",
+        "models": [
+          "Wan-AI/Wan2.2-I2V-A14B"
+        ]
+      }
+    }
+  },
+  "infomaniak": {
+    "name": "Infomaniak",
+    "status": "disabled",
+    "url": "https://api.infomaniak.com/2/ai/product_id/openai/v1/chat/completions",
+    "models": "https://api.infomaniak.com/1/ai/models",
+    "auth": true,
+    "tor": false,
+    "protocol": "openai-chat",
+    "api": "https://developer.infomaniak.com/getting-started",
+    "keys": "https://manager.infomaniak.com/v3/ng/accounts/token/list",
+    "docs": {
+      "base": "https://developer.infomaniak.com",
+      "intro": "/getting-started",
+      "models": "/docs/api/get/1/ai/models",
+      "chat": "/docs/api/post/2/ai/%7Bproduct_id%7D/openai/v1/chat/completions",
+      "images": [
+        "/docs/api/post/1/ai/%7Bproduct_id%7D/openai/images/generations",
+        "/docs/api/post/1/ai/%7Bproduct_id%7D/images/generations/photo_maker"
+      ],
+      "voice": "/docs/api/post/1/ai/%7Bproduct_id%7D/openai/audio/transcriptions"
+    },
+    "default": {
+      "memory": "index",
+      "model": "moonshotai/Kimi-K2.6",
+      "vision": true,
+      "image": true,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    },
+    "account": {
+      "endpoint": "https://api.infomaniak.com/1/ai",
+      "field": "data.0.product_id",
+      "check": {
+        "field": "result",
+        "value": "success"
+      },
+      "placeholder": "product_id"
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://api.infomaniak.com/1/ai/product_id/openai/images/generations",
+        "default": "flux",
+        "models": [
+          "flux"
+        ],
+        "options": [
+          "size"
+        ],
+        "params": {
+          "response_format": "b64_json"
+        }
+      }
+    },
+    "voice": {
+      "stt": {
+        "protocol": "async-transcription",
+        "endpoint": "https://api.infomaniak.com/1/ai/product_id/openai/audio/transcriptions",
+        "results": "https://api.infomaniak.com/1/ai/product_id/results",
+        "default": "whisper",
+        "models": [
+          "whisper"
+        ],
+        "limits": {
+          "max_upload": 26214400
+        },
+        "note": "Submission returns {batch_id}; the poll payload shape is not publicly documented (v2 logic kept)."
+      }
+    }
+  },
+  "kimi": {
+    "name": "Moonshot AI",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "url": "https://api.moonshot.ai/v1/chat/completions",
+    "claude_url": "https://api.moonshot.ai/anthropic",
+    "models": "https://api.moonshot.ai/v1/models",
+    "keys": "https://platform.kimi.ai/console/api-keys",
+    "docs": {
+      "base": "https://platform.moonshot.ai/docs",
+      "intro": "/guide/start-using-kimi-api",
+      "models": "/models",
+      "chat": "/api/chat",
+      "vision": "/guide/use-kimi-vision-model"
+    },
+    "default": {
+      "memory": "index",
+      "model": "kimi-k3.1-pro",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    }
+  },
+  "liquid": {
+    "name": "Liquid AI",
+    "status": "experimental",
+    "auth": true,
+    "tor": false,
+    "protocol": "openai-chat",
+    "api": "https://docs.liquid.ai/api/reference/overview",
+    "url": "https://api.liquid.ai/openai/v1/chat/completions",
+    "models": "https://api.liquid.ai/openai/v1/models",
+    "keys": "https://console.liquid.ai/dashboard/api-keys",
+    "docs": {
+      "base": "https://docs.liquid.ai/api",
+      "intro": "/quickstart",
+      "models": "/models",
+      "files": "/reference/files/list-files",
+      "routing": [
+        "/guides/decisions",
+        "/reference/decision-models/list-decision-models"
+      ],
+      "chat": "/guides/text-generation",
+      "voice": "/guides/audio",
+      "vision": "/guides/vision"
+    },
+    "default": {
+      "memory": "index",
+      "model": "lfm3-1.7b",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": true
+    },
+    "voice": {
+      "tts": {
+        "protocol": "chat-audio",
+        "endpoint": "https://api.liquid.ai/openai/v1/chat/completions",
+        "default": "lfm3-audio-2b",
+        "models": [
+          "lfm3-audio-2b",
+          "lfm3-omni-2b"
+        ],
+        "voices": {
+          "male": "onyx",
+          "female": "nova",
+          "neutral": "alloy"
+        },
+        "prompts": {
+          "male": "Perform TTS in recognized language using a male voice.",
+          "female": "Perform TTS in recognized language using a female voice.",
+          "neutral": "Perform TTS in recognized language using a neutral voice."
+        },
+        "formats": [
+          "pcm16",
+          "wav"
+        ],
+        "format_default": "pcm16",
+        "pcm": {
+          "sample_rate": 24000,
+          "channels": 1,
+          "bits": 16
+        },
+        "params": {
+          "audio_temperature": "1.0",
+          "audio_top_k": 128,
+          "audio_repetition_penalty": "1.1",
+          "audio_repetition_window": 4096
+        },
+        "limits": {
+          "max_request": 16777216
+        },
+        "docs": "https://docs.liquid.ai/api/guides/audio",
+        "note": "The docs pattern is 'Perform TTS in <language> using a <male|female> voice.' (19 languages). 'params' are the v2 sampling fields: the docs do not list them as API parameters, remove them if they do not help."
+      },
+      "stt": {
+        "protocol": "chat-input-audio",
+        "endpoint": "https://api.liquid.ai/openai/v1/chat/completions",
+        "default": "lfm3-audio-2b",
+        "models": [
+          "lfm3-audio-2b",
+          "lfm3-omni-2b"
+        ],
+        "prompt": "Perform ASR in recognized language.",
+        "limits": {
+          "max_request": 16777216
+        },
+        "docs": "https://docs.liquid.ai/api/guides/audio"
+      }
+    }
+  },
+  "mammouth": {
+    "name": "Mammouth AI",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://info.mammouth.ai/docs/api-quick-start/",
+    "url": "https://api.mammouth.ai/v1/chat/completions",
+    "models": "https://api.mammouth.ai/public/models",
+    "keys": "https://mammouth.ai/app/account/settings/api",
+    "docs": {
+      "base": "https://info.mammouth.ai/docs",
+      "intro": "/introduction-to-mammouth",
+      "models": "https://model-explorer.mammouth.ai/"
+    },
+    "default": {
+      "memory": "index",
+      "model": "mammouth-recommended",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "chat-image",
+        "endpoint": "https://api.mammouth.ai/v1/chat/completions",
+        "default": "gemini-3.1-flash-image-preview",
+        "models": [
+          "gemini-3.1-flash-image-preview",
+          "gemini-3.1-flash-lite-image",
+          "gemini-3-pro-image-preview",
+          "gemini-2.5-flash-image",
+          "gemini-nano-banana-2.1",
+          "gpt-image-2"
+        ]
+      },
+      "i2i": {
+        "protocol": "openai-images-edit",
+        "endpoint": "https://api.mammouth.ai/v1/images/edits",
+        "default": "gpt-image-2",
+        "image_field": "image",
+        "options": [
+          "size"
+        ],
+        "docs": "https://info.mammouth.ai/docs/release-notes/",
+        "note": "OpenAI multipart shape validated with a real edit on 2026-12-05 (gpt-image-2). The catalogue has other i2i models: add them to 'models' once known."
+      }
+    }
+  },
+  "openai": {
+    "name": "OpenAI",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-responses",
+    "api": "https://developers.openai.com/api/reference/overview",
+    "url": "https://api.openai.com/v1/responses",
+    "models": "https://api.openai.com/v1/models",
+    "keys": "https://platform.openai.com/api-keys",
+    "docs": {
+      "base": "https://developers.openai.com/api/docs",
+      "intro": "/quickstart",
+      "models": "/models",
+      "files": "/guides/file-inputs",
+      "chat": "/guides/text",
+      "images": "/guides/image-generation",
+      "vision": "/guides/images-vision",
+      "voice": [
+        "/guides/audio",
+        "/guides/text-to-speech"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "gpt-6-astra",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://api.openai.com/v1/images/generations",
+        "default": "gpt-image-2.5-flare",
+        "models": [
+          "gpt-image-2",
+          "gpt-image-1.5",
+          "gpt-image-1-mini",
+          "gpt-image-2.5-flare",
+          "gpt-image-2.5-sunburst"
+        ],
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "variants_by": "listed",
+        "variants": {
+          "unlisted": {
+            "protocol": "openai-responses-image",
+            "endpoint": "https://api.openai.com/v1/responses"
+          }
+        },
+        "docs": "https://developers.openai.com/api/reference/resources/images/methods/generate"
+      },
+      "i2i": {
+        "protocol": "openai-images-edit",
+        "endpoint": "https://api.openai.com/v1/images/edits",
+        "default": "gpt-image-2.5-sunburst",
+        "models": [
+          "gpt-image-2",
+          "gpt-image-2.5-flare",
+          "gpt-image-2.5-sunburst"
+        ],
+        "image_field": "image[]",
+        "mask": true,
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "limits": {
+          "max_upload": 52428800
+        },
+        "docs": "https://developers.openai.com/api/reference/resources/images/methods/edit"
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "openai-speech",
+        "endpoint": "https://api.openai.com/v1/audio/speech",
+        "default": "tts-1",
+        "models": [
+          "tts-1",
+          "tts-1-hd"
+        ],
+        "voices": {
+          "male": "onyx",
+          "female": "nova",
+          "neutral": "alloy"
+        },
+        "formats": [
+          "mp3",
+          "opus",
+          "aac",
+          "flac",
+          "wav",
+          "pcm"
+        ],
+        "limits": {
+          "max_text": 4096
+        }
+      },
+      "stt": {
+        "protocol": "openai-transcription",
+        "endpoint": "https://api.openai.com/v1/audio/transcriptions",
+        "default": "whisper-1",
+        "models": [
+          "whisper-1",
+          "gpt-4o-transcribe",
+          "gpt-4o-mini-transcribe",
+          "gpt-transcribe",
+          "gpt-live-transcribe"
+        ],
+        "limits": {
+          "max_upload": 26214400
+        }
+      }
+    }
+  },
+  "openrouter": {
+    "name": "OpenRouter",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://openrouter.ai/docs/api_reference/overview",
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "claude_url": "https://openrouter.ai/api",
+    "models": "https://openrouter.ai/api/v1/models",
+    "keys": "https://openrouter.ai/keys",
+    "docs": {
+      "base": "https://openrouter.ai/docs",
+      "intro": "/quickstart",
+      "models": "/guides/overview/models",
+      "files": "/guides/features/files-api",
+      "chat": "/guides/overview/multimodal/overview",
+      "images": "/guides/overview/multimodal/image-generation",
+      "vision": "/guides/overview/multimodal/image-understanding",
+      "voice": [
+        "/guides/overview/multimodal/stt",
+        "/guides/overview/multimodal/tts"
+      ],
+      "videos": "/guides/overview/multimodal/video-generation"
+    },
+    "default": {
+      "memory": "index",
+      "model": "z-ai/glm-5.3-flash",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": true,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openrouter-images",
+        "endpoint": "https://openrouter.ai/api/v1/images",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/images/models"
+        },
+        "options": [
+          "ratio"
+        ],
+        "ratios": [
+          "1:1",
+          "1:2",
+          "1:3",
+          "1:4",
+          "1:8",
+          "2:1",
+          "2:3",
+          "3:1",
+          "2.35:1",
+          "3:2",
+          "3:4",
+          "4:1",
+          "4:3",
+          "4:5",
+          "5:2",
+          "5:4",
+          "5:7",
+          "7:5",
+          "8:1",
+          "9:16",
+          "16:9",
+          "9:19.5",
+          "19.5:9",
+          "9:20",
+          "20:9",
+          "9:21",
+          "21:9",
+          "auto"
+        ],
+        "docs": "https://openrouter.ai/docs/api/api-reference/images/generate-an-image.md"
+      },
+      "i2i": {
+        "protocol": "openrouter-images",
+        "endpoint": "https://openrouter.ai/api/v1/images",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/images/models",
+          "filters": [
+            {
+              "field": "input_modalities.type",
+              "values": [
+                "image"
+              ]
+            }
+          ]
+        },
+        "options": [
+          "ratio"
+        ],
+        "ratios": [
+          "1:1",
+          "1:2",
+          "1:3",
+          "1:4",
+          "1:8",
+          "2:1",
+          "2:3",
+          "3:1",
+          "2.35:1",
+          "3:2",
+          "3:4",
+          "4:1",
+          "4:3",
+          "4:5",
+          "5:2",
+          "5:4",
+          "5:7",
+          "7:5",
+          "8:1",
+          "9:16",
+          "16:9",
+          "9:19.5",
+          "19.5:9",
+          "9:20",
+          "20:9",
+          "9:21",
+          "21:9",
+          "auto"
+        ],
+        "docs": "https://openrouter.ai/docs/api/api-reference/images/generate-an-image.md"
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "openrouter-videos",
+        "endpoint": "https://openrouter.ai/api/v1/videos",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/videos/models"
+        },
+        "poll": {
+          "interval": 10
+        },
+        "docs": "https://openrouter.ai/docs/api_reference/videos.md"
+      },
+      "i2v": {
+        "protocol": "openrouter-videos",
+        "endpoint": "https://openrouter.ai/api/v1/videos",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/videos/models",
+          "filters": [
+            {
+              "field": "input_modalities.type",
+              "values": [
+                "image"
+              ]
+            }
+          ]
+        },
+        "poll": {
+          "interval": 10
+        },
+        "docs": "https://openrouter.ai/docs/api_reference/videos.md"
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "openai-speech",
+        "endpoint": "https://openrouter.ai/api/v1/audio/speech",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/audio/speech/models"
+        },
+        "formats": [
+          "mp3",
+          "pcm",
+          "wav"
+        ],
+        "format_default": "mp3",
+        "docs": "https://openrouter.ai/docs/api/api-reference/tts/create-speech.md",
+        "note": "The API default format is headerless pcm: mp3 is requested by default so the result is playable."
+      },
+      "stt": {
+        "protocol": "json-input-audio",
+        "endpoint": "https://openrouter.ai/api/v1/audio/transcriptions",
+        "catalogue": {
+          "url": "https://openrouter.ai/api/v1/audio/transcriptions/models"
+        },
+        "limits": {
+          "max_upload": 26214400
+        }
+      }
+    }
+  },
+  "openrouter_free": {
+    "name": "OpenRouter (Free)",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://openrouter.ai/docs/api_reference/overview",
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "claude_url": "https://openrouter.ai/api",
+    "models": "https://openrouter.ai/api/v1/models",
+    "keys": "https://openrouter.ai/keys",
+    "docs": {
+      "base": "https://openrouter.ai/docs",
+      "intro": "/quickstart",
+      "models": "/guides/overview/models",
+      "files": "/guides/features/files-api",
+      "chat": "/guides/overview/multimodal/overview",
+      "images": "/guides/overview/multimodal/image-generation",
+      "vision": "/guides/overview/multimodal/image-understanding",
+      "voice": [
+        "/guides/overview/multimodal/stt",
+        "/guides/overview/multimodal/tts"
+      ],
+      "videos": "/guides/overview/multimodal/video-generation"
+    },
+    "default": {
+      "memory": "index",
+      "model": "openrouter/free",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    }
+  },
+  "venice": {
+    "name": "Venice AI",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://docs.venice.ai/api-reference/api-spec",
+    "url": "https://api.venice.ai/api/v1/chat/completions",
+    "models": "https://api.venice.ai/api/v1/models",
+    "keys": "https://venice.ai/settings/api",
+    "docs": {
+      "base": "https://docs.venice.ai",
+      "intro": "/getting-started/quick-start",
+      "models": "https://api.venice.ai/api/v1/models",
+      "files": "/guides/features/file-inputs",
+      "chat": "/api-reference/endpoint/chat/completions",
+      "images": [
+        "/api-reference/endpoint/image/generations",
+        "/api-reference/endpoint/image/edit"
+      ],
+      "vision": "/guides/features/vision",
+      "voice": [
+        "/guides/media/speech-to-text",
+        "/guides/media/text-to-speech"
+      ],
+      "videos": [
+        "/guides/media/video-generation",
+        "/guides/media/seedance-2-0"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "z-ai-glm-5-3-flash",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": true,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "venice-images",
+        "endpoint": "https://api.venice.ai/api/v1/image/generate",
+        "catalogue": {
+          "query": "?type=image",
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "image"
+              ]
+            }
+          ]
+        },
+        "options": [
+          "ratio",
+          "format"
+        ],
+        "formats": [
+          "jpeg",
+          "png",
+          "webp"
+        ],
+        "params": {
+          "hide_watermark": true
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/image/generate"
+      },
+      "i2i": {
+        "protocol": "venice-images-edit",
+        "endpoint": "https://api.venice.ai/api/v1/image/edit",
+        "catalogue": {
+          "query": "?type=inpaint",
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "inpaint"
+              ]
+            }
+          ]
+        },
+        "options": [
+          "ratio"
+        ],
+        "limits": {
+          "max_upload": 25000000
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/image/edit"
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "venice-queue",
+        "endpoint": "https://api.venice.ai/api/v1/video/queue",
+        "status": "https://api.venice.ai/api/v1/video/retrieve",
+        "catalogue": {
+          "query": "?type=video",
+          "filters": [
+            {
+              "field": "model_spec.constraints.model_type",
+              "values": [
+                "text-to-video"
+              ]
+            }
+          ]
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/video/queue"
+      },
+      "i2v": {
+        "protocol": "venice-queue",
+        "endpoint": "https://api.venice.ai/api/v1/video/queue",
+        "status": "https://api.venice.ai/api/v1/video/retrieve",
+        "catalogue": {
+          "query": "?type=video",
+          "filters": [
+            {
+              "field": "model_spec.constraints.model_type",
+              "values": [
+                "image-to-video"
+              ]
+            }
+          ]
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/video/queue"
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "openai-speech",
+        "endpoint": "https://api.venice.ai/api/v1/audio/speech",
+        "catalogue": {
+          "query": "?type=tts",
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "tts"
+              ]
+            }
+          ]
+        },
+        "voices": {
+          "male": "am_adam",
+          "female": "af_heart",
+          "neutral": "af_alloy"
+        },
+        "formats": [
+          "mp3",
+          "opus",
+          "aac",
+          "flac",
+          "wav",
+          "pcm"
+        ],
+        "limits": {
+          "max_text": 4096
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/audio/speech"
+      },
+      "stt": {
+        "protocol": "openai-transcription",
+        "endpoint": "https://api.venice.ai/api/v1/audio/transcriptions",
+        "catalogue": {
+          "query": "?type=asr",
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "asr"
+              ]
+            }
+          ]
+        },
+        "limits": {
+          "max_upload": 26214400
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/audio/transcriptions"
+      }
+    }
+  },
+  "vercel": {
+    "name": "Vercel AI Gateway",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api",
+    "url": "https://ai-gateway.vercel.sh/v1/chat/completions",
+    "claude_url": "https://ai-gateway.vercel.sh/claude-code",
+    "models": "https://ai-gateway.vercel.sh/v1/models",
+    "keys": "https://vercel.com/docs/ai-gateway",
+    "docs": {
+      "base": "https://vercel.com/docs/ai-gateway",
+      "intro": "/getting-started",
+      "models": "https://ai-gateway.vercel.sh/v1/models",
+      "files": "/sdks-and-apis/openai-chat-completions/images",
+      "chat": "/sdks-and-apis/openai-chat-completions/rest-api",
+      "images": "/sdks-and-apis/openai-chat-completions/image-generation",
+      "vision": "/sdks-and-apis/openai-chat-completions/images",
+      "voice": [
+        "/modalities/speech-to-text",
+        "/modalities/text-to-speech"
+      ],
+      "videos": [
+        "/modalities/video-generation/text-to-video",
+        "/modalities/video-generation/image-to-video"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "zai/glm-5.3-flash",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": true,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "tags",
+              "values": [
+                "image-generation"
+              ]
+            }
+          ]
+        },
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "variants_by": "type",
+        "variants": {
+          "language": {
+            "protocol": "chat-image",
+            "endpoint": "https://ai-gateway.vercel.sh/v1/chat/completions",
+            "options": []
+          },
+          "image": {
+            "protocol": "openai-images",
+            "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations"
+          }
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai",
+        "note": "The model decides the path: catalogue type 'language' uses chat completions, 'image' uses the Images API. Without --model, the first image-generation model of the catalogue is used."
+      },
+      "i2i": {
+        "protocol": "openai-images-edit",
+        "endpoint": "https://ai-gateway.vercel.sh/v1/images/edits",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "tags",
+              "values": [
+                "image-generation"
+              ]
+            },
+            {
+              "field": "type",
+              "values": [
+                "image"
+              ]
+            }
+          ]
+        },
+        "image_field": "image",
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "limits": {
+          "max_upload": 52428800
+        }
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "vercel-video",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/video-model/start",
+        "status": "https://ai-gateway.vercel.sh/v4/ai/video-model/status",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "video"
+              ]
+            },
+            {
+              "field": "video_capabilities.supported_operations",
+              "values": [
+                "text-to-video"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-video-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation"
+      },
+      "i2v": {
+        "protocol": "vercel-video",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/video-model/start",
+        "status": "https://ai-gateway.vercel.sh/v4/ai/video-model/status",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "video"
+              ]
+            },
+            {
+              "field": "video_capabilities.supported_operations",
+              "values": [
+                "image-to-video"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-video-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation/image-to-video",
+        "note": "The Gateway accepts a source image by HTTPS URL only."
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "vercel-speech",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/speech-model",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "speech"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-speech-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/text-to-speech"
+      },
+      "stt": {
+        "protocol": "vercel-transcription",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/transcription-model",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "transcription"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-transcription-model-specification-version": "4"
+        },
+        "limits": {
+          "max_upload": 26214400
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/speech-to-text"
+      }
+    }
+  },
+  "vercel_free": {
+    "name": "Vercel AI Gateway (Free)",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api",
+    "url": "https://ai-gateway.vercel.sh/v1/chat/completions",
+    "claude_url": "https://ai-gateway.vercel.sh/claude-code",
+    "models": "https://ai-gateway.vercel.sh/v1/models",
+    "keys": "https://vercel.com/docs/ai-gateway",
+    "docs": {
+      "base": "https://vercel.com/docs/ai-gateway",
+      "intro": "/getting-started",
+      "models": "https://ai-gateway.vercel.sh/v1/models",
+      "files": "/sdks-and-apis/openai-chat-completions/images",
+      "chat": "/sdks-and-apis/openai-chat-completions/rest-api",
+      "images": "/sdks-and-apis/openai-chat-completions/image-generation",
+      "vision": "/sdks-and-apis/openai-chat-completions/images",
+      "voice": [
+        "/modalities/speech-to-text",
+        "/modalities/text-to-speech"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "zai/glm-5.3-flash",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    }
+  },
+  "xai": {
+    "name": "X.AI (Grok API)",
+    "status": "experimental",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-responses",
+    "api": "https://docs.x.ai/developers/rest-api-reference/inference",
+    "url": "https://api.x.ai/v1/responses",
+    "models": "https://api.x.ai/v1/models",
+    "keys": "https://console.x.ai/team/default/api-keys",
+    "docs": {
+      "base": "https://docs.x.ai",
+      "intro": "/developers/quickstart",
+      "models": "/developers/models",
+      "files": [
+        "/developers/files",
+        "/developers/files/managing-files",
+        "/developers/files/public-urls",
+        "/developers/model-capabilities/files/chat-with-files"
+      ],
+      "chat": "/developers/model-capabilities/text/generate-text",
+      "images": [
+        "/developers/model-capabilities/images/generation",
+        "/developers/model-capabilities/images/editing",
+        "/developers/model-capabilities/images/multi-image-editing"
+      ],
+      "vision": "/developers/model-capabilities/images/understanding",
+      "videos": [
+        "/developers/model-capabilities/video/generation",
+        "/developers/model-capabilities/video/image-to-video",
+        "/developers/model-capabilities/video/reference-to-video",
+        "/developers/model-capabilities/video/editing",
+        "/developers/model-capabilities/video/extension"
+      ],
+      "voice": [
+        "/developers/model-capabilities/audio/speech-to-text",
+        "/developers/model-capabilities/audio/speech-to-speech",
+        "/developers/model-capabilities/audio/text-to-speech"
+      ]
+    },
+    "default": {
+      "memory": "index",
+      "model": "grok-4-20",
+      "vision": true,
+      "image": true,
+      "edit": true,
+      "video": true,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://api.x.ai/v1/images/generations",
+        "default": "grok-imagine-image-2.0",
+        "models": [
+          "grok-imagine-image-2.0"
+        ],
+        "options": [
+          "ratio"
+        ],
+        "ratios": [
+          "1:1",
+          "3:4",
+          "4:3",
+          "9:16",
+          "16:9",
+          "2:3",
+          "3:2",
+          "9:19.5",
+          "19.5:9",
+          "9:20",
+          "20:9",
+          "1:2",
+          "2:1",
+          "21:9",
+          "5:2",
+          "auto"
+        ],
+        "params": {
+          "response_format": "b64_json"
+        },
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/images"
+      },
+      "i2i": {
+        "protocol": "json-images-edit",
+        "endpoint": "https://api.x.ai/v1/images/edits",
+        "default": "grok-imagine-image-2.0",
+        "models": [
+          "grok-imagine-image-2.0"
+        ],
+        "options": [
+          "ratio"
+        ],
+        "ratios": [
+          "1:1",
+          "3:4",
+          "4:3",
+          "9:16",
+          "16:9",
+          "2:3",
+          "3:2",
+          "9:19.5",
+          "19.5:9",
+          "9:20",
+          "20:9",
+          "1:2",
+          "2:1",
+          "21:9",
+          "5:2",
+          "auto"
+        ],
+        "params": {
+          "response_format": "b64_json"
+        },
+        "limits": {
+          "max_upload": 26214400
+        },
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/images"
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "xai-videos",
+        "endpoint": "https://api.x.ai/v1/videos/generations",
+        "status": "https://api.x.ai/v1/videos",
+        "default": "grok-imagine-video-1.5",
+        "models": [
+          "grok-imagine-video-1.5"
+        ],
+        "durations": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "ratios": [
+          "1:1",
+          "16:9",
+          "9:16",
+          "4:3",
+          "3:4",
+          "3:2",
+          "2:3",
+          "21:9",
+          "5:2"
+        ],
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/videos"
+      },
+      "i2v": {
+        "protocol": "xai-videos",
+        "endpoint": "https://api.x.ai/v1/videos/generations",
+        "status": "https://api.x.ai/v1/videos",
+        "default": "grok-imagine-video-1.5",
+        "models": [
+          "grok-imagine-video-1.5"
+        ],
+        "durations": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/videos",
+        "note": "aspect_ratio is ignored for image-to-video: the output follows the input image."
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "xai-tts",
+        "endpoint": "https://api.x.ai/v1/tts",
+        "voices": {
+          "female": "eve",
+          "male": "rex",
+          "neutral": "eve"
+        },
+        "formats": [
+          "mp3",
+          "wav"
+        ],
+        "format_default": "mp3",
+        "limits": {
+          "max_text": 60000
+        },
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/voice",
+        "note": "No model field. Voice ids from GET https://api.x.ai/v1/tts/voices: voices from 2.0.0-wip (eve, rex)."
+      },
+      "stt": {
+        "protocol": "xai-stt",
+        "endpoint": "https://api.x.ai/v1/stt",
+        "default": "grok-voice-transcribe-2.0",
+        "models": [
+          "grok-voice-transcribe-2.0"
+        ],
+        "limits": {
+          "max_upload": 524288000
+        },
+        "docs": "https://docs.grok.com/developers/model-capabilities/audio/speech-to-text"
+      }
+    }
+  },
+  "zai_plan": {
+    "name": "Z.AI (Coding Plan)",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://docs.z.ai/api-reference/introduction",
+    "url": "https://api.z.ai/api/coding/paas/v4/chat/completions",
+    "claude_url": "https://api.z.ai/api/anthropic",
+    "models": "https://api.z.ai/api/coding/paas/v4/models",
+    "keys": "https://z.ai/manage-apikey/apikey-list",
+    "docs": {
+      "base": "https://docs.z.ai",
+      "intro": "/devpack/overview",
+      "models": "/devpack/latest-model",
+      "chat": "/devpack/quick-start"
+    },
+    "default": {
+      "memory": "index",
+      "model": "glm-5.4",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": false
+    }
+  },
+  "zai": {
+    "name": "Z.AI (API)",
+    "status": "stable",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://docs.z.ai/guides/develop/http/introduction",
+    "url": "https://api.z.ai/api/paas/v4/chat/completions",
+    "models": "https://api.z.ai/api/paas/v4/models",
+    "keys": "https://z.ai/manage-apikey/apikey-list",
+    "docs": {
+      "base": "https://docs.z.ai",
+      "intro": "/guides/overview/quick-start",
+      "models": "/guides/overview/pricing",
+      "files": "/api-reference/agents/file-upload",
+      "chat": "/api-reference/llm/chat-completion",
+      "images": "/api-reference/image/generate-image",
+      "voice": "/api-reference/audio/audio-transcriptions",
+      "videos": "/api-reference/video/generate-video"
+    },
+    "default": {
+      "memory": "index",
+      "model": "glm-5.4",
+      "vision": true,
+      "image": true,
+      "edit": false,
+      "video": true,
+      "voice": false,
+      "speech": true,
+      "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://api.z.ai/api/paas/v4/images/generations",
+        "default": "glm-image",
+        "models": [
+          "glm-image"
+        ],
+        "options": [
+          "size"
+        ]
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "zai-async",
+        "endpoint": "https://api.z.ai/api/paas/v4/videos/generations",
+        "status": "https://api.z.ai/api/paas/v4/async-result",
+        "default": "cogvideox-3",
+        "models": [
+          "cogvideox-3"
+        ],
+        "durations": [
+          5,
+          10
+        ],
+        "fps": [
+          30,
+          60
+        ],
+        "resolutions": [
+          "1280x720",
+          "720x1280",
+          "1024x1024",
+          "1920x1080",
+          "1080x1920",
+          "2048x1080",
+          "3840x2160"
+        ],
+        "limits": {
+          "max_prompt": 512
+        }
+      },
+      "i2v": {
+        "protocol": "zai-async",
+        "endpoint": "https://api.z.ai/api/paas/v4/videos/generations",
+        "status": "https://api.z.ai/api/paas/v4/async-result",
+        "default": "cogvideox-3",
+        "models": [
+          "cogvideox-3"
+        ],
+        "durations": [
+          5,
+          10
+        ],
+        "fps": [
+          30,
+          60
+        ],
+        "resolutions": [
+          "1280x720",
+          "720x1280",
+          "1024x1024",
+          "1920x1080",
+          "1080x1920",
+          "2048x1080",
+          "3840x2160"
+        ],
+        "limits": {
+          "max_prompt": 512,
+          "max_upload": 5242880
+        }
+      }
+    },
+    "voice": {
+      "stt": {
+        "protocol": "openai-transcription",
+        "endpoint": "https://api.z.ai/api/paas/v4/audio/transcriptions",
+        "default": "glm-asr-2512",
+        "models": [
+          "glm-asr-2512"
+        ],
+        "limits": {
+          "max_upload": 26214400
+        }
+      }
+    }
+  }
+}

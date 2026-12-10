@@ -5,16 +5,22 @@
 # Simple 'git' and 'gh' wrapper.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.0.1
+# Collaborators: Jarvis / Claude
+# Version: 0.0.2
 # ==============================================================================
 
 set -euo pipefail
 
 DIST_FILE="dist/aide.run"
+SUMS_FILE="dist/SHA256SUMS"
 
 # Preflight: refuse to run without a fresh build artifact
 [[ -f "$DIST_FILE" ]] || { echo "ERROR: missing $DIST_FILE - run ./make.sh first" >&2; exit 1; }
+[[ -f "$SUMS_FILE" ]] || { echo "ERROR: missing $SUMS_FILE - run ./make.sh first" >&2; exit 1; }
+
+# Preflight: the published checksum and the archive's embedded one must both hold
+(cd dist && sha256sum --check --quiet SHA256SUMS) || { echo "ERROR: $SUMS_FILE does not match $DIST_FILE - run ./make.sh again" >&2; exit 1; }
+"$DIST_FILE" --check >/dev/null || { echo "ERROR: $DIST_FILE fails its embedded integrity check" >&2; exit 1; }
 
 command -v git >/dev/null 2>&1 || { echo -e "\nERROR: git not found\n" >&2; exit 1; }
 command -v gh  >/dev/null 2>&1 || { echo -e "\nERROR: gh not found\n" >&2; exit 1; }
@@ -55,9 +61,9 @@ echo -e "\n[+] Pushing tag $TAG...\n"
 git push origin "$TAG"
 
 # 4. GitHub release - title is the exact commit subject, body is the commit
-# message, asset is mandatory, --verify-tag refuses a missing tag.
+# message, assets (archive + SHA256SUMS) are mandatory, --verify-tag refuses a missing tag.
 echo -e "\n[+] Creating GitHub release...\n"
-gh release create "$TAG" "$DIST_FILE" \
+gh release create "$TAG" "$DIST_FILE" "$SUMS_FILE" \
   --verify-tag \
   --title "$(git log -1 --format=%B | head -1)" \
   --notes-file <(printf '%s' "$LAST_MSG")

@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.2.2
+# Version: 0.2.3
 #
 # Contract:
 #   generate_image — text -> image
@@ -33,6 +33,9 @@
 #     A request is only sent after the destination matched the provider's
 #     documented API prefix.
 # ==============================================================================
+
+# Options
+[[ -e $HOME/.debug ]] && set -x
 
 # core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
 # this engine (and any caller that sourced core first but not the libs) still
@@ -466,8 +469,8 @@ img_v2_options() {
   if [[ ${IMG_V2_SQUARE_DEFAULT:-} == 1 && -z $IMG_V2_RATIO && -z $IMG_V2_SIZE ]]; then
     case $IMG_V2_ADAPTER in
       venice|openrouter) IMG_V2_RATIO='1:1' ;;
-      # openai/zai/vercel_images (→ --size only) et vercel_chat/mammouth_chat/
-      # huggingface (→ aucun sizing) : défaut provider, jamais de crash.
+      # openai/zai/vercel_images (→ --size only) and vercel_chat/mammouth_chat/
+      # huggingface (→ no sizing): provider default, never a crash.
     esac
   fi
 
@@ -701,7 +704,7 @@ img_v2_save() {
 # ── Entry points ─────────────────────────────────────────────────────────────
 
 img_v2_run() (
-  set +x
+  # set +x
   set -o pipefail
   umask 077
 

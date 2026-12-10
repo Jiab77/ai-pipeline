@@ -7,8 +7,8 @@
 # or mobile devices through ADB forwarding on Termux. No Node.js or Puppeteer.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.4
+# Collaborators: Jarvis / Claude
+# Version: 0.1.5
 # ==============================================================================
 
 # Options
@@ -52,6 +52,15 @@ LOCAL_CHROME=false
 LAUNCH_MODE="fullscreen"
 ADB_MODE=false
 ADB_CLEANUP=false
+SHUTDOWN=false
+
+# Persistent session: ONE agent tab (and on desktop one browser) per pipeline session,
+# started by the first call, reused by the next ones, stopped by the pipeline on exit
+# (`--shutdown`, called from core.sh cleanup_the_mess) -- same contract as Tor.
+STATE_FILE="${TMPDIR:-/tmp}/web-browse.state"
+LOCK_DIR="${STATE_FILE}.lock"
+LOCK_HELD=false
+ST_MODE="" ; ST_PORT="" ; ST_TARGET="" ; ST_PID="" ; ST_PROFILE="" ; ST_FPRINT=""
 
 # Log and exit helper
 die() {
@@ -207,6 +216,8 @@ cleanup() {
     # Kill adb server
     adb kill-server
   fi
+
+  lock_release
 }
 trap cleanup EXIT INT TERM
 
@@ -262,6 +273,108 @@ cdp_eval() {
 
   # Return the value
   jq -rc '.result.result.value // empty' <<<"$resp" 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
+# PERSISTENT SESSION (state file + lock)
+# -----------------------------------------------------------------------------
+
+# Read the state file as plain data (never sourced)
+state_load() {
+  ST_MODE="" ; ST_PORT="" ; ST_TARGET="" ; ST_PID="" ; ST_PROFILE="" ; ST_FPRINT=""
+  [[ -r $STATE_FILE ]] || return 1
+  local k v
+  while IFS='=' read -r k v; do
+    case $k in
+      mode) ST_MODE=$v ;;
+      port) ST_PORT=$v ;;
+      target) ST_TARGET=$v ;;
+      pid) ST_PID=$v ;;
+      profile) ST_PROFILE=$v ;;
+      fprint) ST_FPRINT=$v ;;
+    esac
+  done < "$STATE_FILE"
+  return 0
+}
+
+# state_save <mode> <port> <target> <pid> <profile> <fprint>
+state_save() {
+  ( umask 077 ; printf 'mode=%s\nport=%s\ntarget=%s\npid=%s\nprofile=%s\nfprint=%s\n' "$@" > "${STATE_FILE}.tmp" ) \
+    && mv -f "${STATE_FILE}.tmp" "$STATE_FILE"
+}
+
+# One driver at a time on the agent tab (mkdir is atomic, no dependency)
+lock_acquire() {
+  local i owner
+  for ((i=0; i<100; i++)); do
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+      printf '%s' "$$" > "${LOCK_DIR}/pid"
+      LOCK_HELD=true
+      return 0
+    fi
+    # Stale lock left by a killed run
+    owner=$(cat "${LOCK_DIR}/pid" 2>/dev/null)
+    if [[ -n $owner ]] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$LOCK_DIR"
+      continue
+    fi
+    sleep 0.1
+  done
+  return 1
+}
+
+# shellcheck disable=SC2329  # called from the cleanup() EXIT trap
+lock_release() {
+  [[ $LOCK_HELD == true ]] && rm -rf "$LOCK_DIR"
+  LOCK_HELD=false
+  return 0
+}
+
+# WebSocket URL of a page target by id (empty when the tab is gone)
+target_ws() {
+  [[ -n $1 ]] || return 1
+  curl -s --noproxy "*" "http://localhost:${DEBUG_PORT}/json" \
+    | jq -rc --arg tid "$1" '.[] | select(.type=="page" and .id==$tid) | .webSocketDebuggerUrl' | head -n 1
+}
+
+# The recorded desktop browser is alive AND is really ours: a recycled PID must
+# never be killed, so its command line must carry our profile directory.
+session_browser_alive() {
+  [[ -n $ST_PID && -n $ST_PROFILE ]] || return 1
+  kill -0 "$ST_PID" 2>/dev/null || return 1
+  local cmdline ; cmdline=$(ps -p "$ST_PID" -o command= 2>/dev/null)
+  [[ $cmdline == *"--user-data-dir=${ST_PROFILE}"* ]]
+}
+
+# Stop what the session started: desktop browser + profile, or the mobile agent tab
+stop_session() {
+  state_load || return 0
+  case $ST_MODE in
+    desktop)
+      if session_browser_alive; then
+        kill "$ST_PID" 2>/dev/null
+        local i
+        for ((i=0; i<20; i++)); do
+          kill -0 "$ST_PID" 2>/dev/null || break
+          sleep 0.1
+        done
+        kill -9 "$ST_PID" 2>/dev/null
+      fi
+      # Only ever remove a profile directory this script created
+      if [[ -n $ST_PROFILE && $ST_PROFILE == "${TMPDIR:-/tmp}/web-browse-"* && -d $ST_PROFILE ]]; then
+        rm -rf "$ST_PROFILE"
+      fi
+    ;;
+    android)
+      # Close the agent tab only (the user's tabs are never recorded); the ADB
+      # forward is still up: core.sh drops the ADB link after this call.
+      DEBUG_PORT="${ST_PORT:-$DEBUG_PORT}"
+      WS_URL=$(target_ws "$ST_TARGET")
+      [[ -n $WS_URL ]] && cdp_send "Target.closeTarget" "{\"targetId\":\"${ST_TARGET}\"}" &>/dev/null
+    ;;
+  esac
+  rm -f "$STATE_FILE"
+  return 0
 }
 
 # Inject console logging overrides
@@ -770,24 +883,48 @@ init_android_browser() {
     exit 1
   fi
 
-  # Pick a page target websocket (first available).
-  WS_URL=$(curl -s --noproxy "*" "http://localhost:${DEBUG_PORT}/json" \
-    | jq -rc '.[] | select(.type == "page") | .webSocketDebuggerUrl' | head -n 1)
-  if [[ -z $WS_URL ]]; then
-    echo "{\"success\":false,\"error\":\"No active page targets returned by remote debugger\"}" >&2
-    exit 1
+  # One agent tab per session: reuse the tab recorded by a previous call
+  local own_tab=false
+  if state_load && [[ $ST_MODE == "android" && $ST_PORT == "$DEBUG_PORT" ]]; then
+    WS_URL=$(target_ws "$ST_TARGET")
+    if [[ -n $WS_URL ]]; then
+      own_tab=true
+      echo "[CDP] Reusing the agent tab." >&2
+    fi
   fi
 
-  # If we reused an existing browser, open a clean tab so we don't hijack the
-  # user's currently active tab.
-  if [[ $launched == false ]]; then
-    echo "[CDP] Opening a dedicated tab to avoid hijacking the active one..." >&2
-    local new_ws ; new_ws=$(create_new_tab "$URL")
-    if [[ -n $new_ws ]]; then
-      WS_URL="$new_ws"
-    else
-      echo "[CDP] Warning: could not open a dedicated tab; using the active page target." >&2
+  if [[ $own_tab == false ]]; then
+    # Pick a page target websocket (first available).
+    WS_URL=$(curl -s --noproxy "*" "http://localhost:${DEBUG_PORT}/json" \
+      | jq -rc '.[] | select(.type == "page") | .webSocketDebuggerUrl' | head -n 1)
+    if [[ -z $WS_URL ]]; then
+      echo "{\"success\":false,\"error\":\"No active page targets returned by remote debugger\"}" >&2
+      exit 1
     fi
+
+    # A browser we just launched: its first page is ours
+    [[ $launched == true ]] && own_tab=true
+
+    # If we reused an existing browser, open a clean tab so we don't hijack the
+    # user's currently active tab.
+    if [[ $launched == false ]]; then
+      echo "[CDP] Opening a dedicated tab to avoid hijacking the active one..." >&2
+      local new_ws ; new_ws=$(create_new_tab "$URL")
+      if [[ -n $new_ws ]]; then
+        WS_URL="$new_ws"
+        own_tab=true
+      else
+        echo "[CDP] Warning: could not open a dedicated tab; using the active page target." >&2
+      fi
+    fi
+  fi
+
+  # Record the agent tab. The user's active tab (fallback above) is never
+  # recorded: the pipeline closes the recorded tab on exit.
+  if [[ $own_tab == true ]]; then
+    state_save android "$DEBUG_PORT" "${WS_URL##*/}" "" "" ""
+  else
+    rm -f "$STATE_FILE"
   fi
 
   # Apply proxy (Tor by default). In mobile mode the browser is already running,
@@ -810,8 +947,41 @@ init_android_browser() {
 
 # Initialize the desktop (local Chromium) browser session.
 init_desktop_browser() {
-  # Create ephemeral profile directory
-  USER_DATA_DIR=$(mktemp -d "/tmp/web-browse-XXXXXX")
+  # Setup Chrome process arguments
+  local browser_bin ; browser_bin=$(detect_chrome_binary)
+  if [[ -z $browser_bin ]]; then
+    echo "{\"success\":false,\"error\":\"Could not locate any valid Chrome/Chromium installation\"}" >&2
+    exit 1
+  fi
+
+  # Proxy resolution comes first: it is part of the session fingerprint.
+  # Apply SOCKS5 proxy (defaults to Tor on 127.0.0.1:9350 if enabled and empty proxy parameter is passed)
+  [[ $NO_TOR == "false" && -z $PROXY ]] && PROXY="$TOR_PROXY"
+  [[ $PROXY == "null" || $PROXY == "false" ]] && PROXY=""
+
+  # Reuse the session browser only if it was started with the same settings:
+  # switching headless/headful or Tor/no-Tor restarts a clean instance.
+  local fprint="bin=${browser_bin}|headless=${HEADLESS}|proxy=${PROXY}|ua=${USER_AGENT}|viewport=${VIEWPORT_WIDTH}x${VIEWPORT_HEIGHT}"
+  if state_load && [[ $ST_MODE == "desktop" ]]; then
+    if session_browser_alive && [[ $ST_FPRINT == "$fprint" ]] \
+       && curl -s --noproxy "*" "http://localhost:${ST_PORT}/json/version" &>/dev/null; then
+      DEBUG_PORT="$ST_PORT"
+      WS_URL=$(target_ws "$ST_TARGET")
+      # Agent tab closed by hand: take the first page left in the window
+      [[ -z $WS_URL ]] && WS_URL=$(curl -s --noproxy "*" "http://localhost:${DEBUG_PORT}/json" \
+        | jq -rc '.[] | select(.type == "page") | .webSocketDebuggerUrl' | head -n 1)
+      if [[ -n $WS_URL ]]; then
+        state_save desktop "$DEBUG_PORT" "${WS_URL##*/}" "$ST_PID" "$ST_PROFILE" "$fprint"
+        echo "[CDP] Reusing the session browser (pid ${ST_PID})." >&2
+        return 0
+      fi
+    fi
+    echo "[CDP] Session browser gone or settings changed: starting a new one..." >&2
+    stop_session
+  fi
+
+  # Create ephemeral profile directory (TMPDIR: /tmp does not exist on Termux)
+  USER_DATA_DIR=$(mktemp -d "${TMPDIR:-/tmp}/web-browse-XXXXXX")
 
   # Check and resolve port collision dynamically
   for ((port=9222; port<9300; port++)); do
@@ -820,13 +990,6 @@ init_desktop_browser() {
       break
     fi
   done
-
-  # Setup Chrome process arguments
-  local browser_bin ; browser_bin=$(detect_chrome_binary)
-  if [[ -z $browser_bin ]]; then
-    echo "{\"success\":false,\"error\":\"Could not locate any valid Chrome/Chromium installation\"}" >&2
-    exit 1
-  fi
 
   local -a args ; args=(
     "--user-data-dir=$USER_DATA_DIR"
@@ -838,14 +1001,11 @@ init_desktop_browser() {
     "--disable-background-timer-throttling"
     "--disable-backgrounding-occluded-windows"
     "--disable-renderer-backgrounding"
+    "--incognito"
   )
 
   is_termux && args+=("--no-sandbox" "--disable-setuid-sandbox" "--disable-gpu" "--disable-dev-shm-usage")
   [[ $HEADLESS == "true" ]] && args+=("--headless=new")
-
-  # Apply SOCKS5 proxy (defaults to Tor on 127.0.0.1:9350 if enabled and empty proxy parameter is passed)
-  [[ $NO_TOR == "false" && -z $PROXY ]] && PROXY="$TOR_PROXY"
-  [[ $PROXY == "null" || $PROXY == "false" ]] && PROXY=""
 
   if [[ -n $PROXY ]]; then
     args+=("--proxy-server=$PROXY")
@@ -860,9 +1020,11 @@ init_desktop_browser() {
   args+=("--window-size=${VIEWPORT_WIDTH},${VIEWPORT_HEIGHT}")
   args+=("about:blank")
 
-  # Launch Chrome process in background
-  "$browser_bin" "${args[@]}" 2>/dev/null &
-  BROWSER_PID=$!
+  # Launch Chrome detached, in its OWN process group (same idiom as core.sh
+  # start_tor_detached): it outlives this call and a Ctrl+C in the CLI.
+  # BROWSER_PID / USER_DATA_DIR stay set until the session is recorded, so that
+  # a failed start is still killed and removed by cleanup().
+  BROWSER_PID=$( set -m ; "$browser_bin" "${args[@]}" </dev/null &>/dev/null & printf '%s' "$!" )
 
   # Wait for remote debugging to be fully operational
   local ready=false
@@ -883,6 +1045,12 @@ init_desktop_browser() {
     echo "{\"success\":false,\"error\":\"No active page targets returned by remote debugger\"}" >&2
     exit 1
   fi
+
+  # Hand the browser over to the session: this call no longer owns it
+  state_save desktop "$DEBUG_PORT" "${WS_URL##*/}" "$BROWSER_PID" "$USER_DATA_DIR" "$fprint"
+  BROWSER_PID=""
+  USER_DATA_DIR=""
+  return 0
 }
 
 # Parse Options
@@ -913,6 +1081,7 @@ parse_args() {
         echo "  --cleanup-adb                         Cleanup ADB when exit"
         echo "  --local-chrome                        Use local chromium based browser"
         echo "  --launch-mode <fullscreen|freeform>   Set browser launch mode on mobile"
+        echo "  --shutdown                            Stop the session browser / agent tab and exit"
         exit 0
       ;;
       -u|--url) URL="$2" ; shift 2 ;;
@@ -928,9 +1097,10 @@ parse_args() {
       --headless) HEADLESS="${2:-true}" ; shift 2 ;;
       --browser) BROWSER_BIN="$2" ; shift 2 ;;
       --no-tor) NO_TOR=true ; shift ;;
-      --adb) ADB_MODE=true ;;
-      --local-chrome) LOCAL_CHROME=true ;;
-      --cleanup-adb) ADB_CLEANUP=true ;;
+      --adb) ADB_MODE=true ; shift ;;
+      --local-chrome) LOCAL_CHROME=true ; shift ;;
+      --cleanup-adb) ADB_CLEANUP=true ; shift ;;
+      --shutdown) SHUTDOWN=true ; shift ;;
       --launch-mode) LAUNCH_MODE="$2" ; shift 2 ;;
       *)
         # Parse standard inputs
@@ -987,6 +1157,13 @@ main() {
   # Parse given arguments
   parse_args "$@"
 
+  # Pipeline exit: stop what the session started, nothing else
+  if [[ $SHUTDOWN == true ]]; then
+    lock_acquire
+    stop_session
+    exit 0
+  fi
+
   if [[ -z $URL ]]; then
     echo "{\"success\":false,\"error\":\"Missing target URL in payload\"}"
     exit 1
@@ -1000,6 +1177,11 @@ main() {
     ANDROID_MODE=true
   fi
   [[ $ADB_MODE == "true" ]] && ANDROID_MODE=true
+
+  if ! lock_acquire; then
+    echo "{\"success\":false,\"error\":\"Browser session busy (lock: ${LOCK_DIR})\"}"
+    exit 1
+  fi
 
   if [[ $ANDROID_MODE == true ]]; then
     init_android_browser

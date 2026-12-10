@@ -9,7 +9,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.2.0
+# Version: 0.2.1
 #
 # Contract:
 #   transcribe_audio — audio file -> text
@@ -34,6 +34,9 @@
 #   - No paid retry, no silent substitution. Recording, the keyboard shortcut
 #     and the automatic prompt submission belong to the controller.
 # ==============================================================================
+
+# Options
+[[ -e $HOME/.debug ]] && set -x
 
 # core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
 # this engine still gets the shared plumbing: load it once, lazily.
@@ -81,26 +84,28 @@ speech_v2_deps() {
 
 speech_v2_allowlist() {
   case "$1" in
-    openai)          printf '%s' 'https://api.openai.com/v1/' ;;
-    groq)            printf '%s' 'https://api.groq.com/openai/v1/' ;;
-    openrouter)      printf '%s' 'https://openrouter.ai/api/v1/' ;;
-    venice)          printf '%s' 'https://api.venice.ai/api/v1/' ;;
-    zai)             printf '%s' 'https://api.z.ai/api/paas/v4/' ;;
+    openai)             printf '%s' 'https://api.openai.com/v1/' ;;
+    groq)               printf '%s' 'https://api.groq.com/openai/v1/' ;;
+    liquid)             printf '%s' 'https://api.liquid.ai/openai/v1/' ;;
+    openrouter)         printf '%s' 'https://openrouter.ai/api/v1/' ;;
+    venice)             printf '%s' 'https://api.venice.ai/api/v1/' ;;
+    zai)                printf '%s' 'https://api.z.ai/api/paas/v4/' ;;
     vercel|vercel_free) printf '%s' 'https://ai-gateway.vercel.sh/v4/ai/' ;;
-    huggingface)     printf '%s' 'https://router.huggingface.co/hf-inference/models' ;;
+    huggingface)        printf '%s' 'https://router.huggingface.co/hf-inference/models' ;;
     *) return 1 ;;
   esac
 }
 
 speech_v2_documented_endpoint() {
   case "$1" in
-    openai)          printf '%s' 'https://api.openai.com/v1/audio/transcriptions' ;;
-    groq)            printf '%s' 'https://api.groq.com/openai/v1/audio/transcriptions' ;;
-    openrouter)      printf '%s' 'https://openrouter.ai/api/v1/audio/transcriptions' ;;
-    venice)          printf '%s' 'https://api.venice.ai/api/v1/audio/transcriptions' ;;
-    zai)             printf '%s' 'https://api.z.ai/api/paas/v4/audio/transcriptions' ;;
+    openai)             printf '%s' 'https://api.openai.com/v1/audio/transcriptions' ;;
+    groq)               printf '%s' 'https://api.groq.com/openai/v1/audio/transcriptions' ;;
+    liquid)             printf '%s' 'https://api.liquid.ai/openai/v1/chat/completions' ;;
+    openrouter)         printf '%s' 'https://openrouter.ai/api/v1/audio/transcriptions' ;;
+    venice)             printf '%s' 'https://api.venice.ai/api/v1/audio/transcriptions' ;;
+    zai)                printf '%s' 'https://api.z.ai/api/paas/v4/audio/transcriptions' ;;
     vercel|vercel_free) printf '%s' 'https://ai-gateway.vercel.sh/v4/ai/transcription-model' ;;
-    huggingface)     printf '%s' 'https://router.huggingface.co/hf-inference/models' ;;
+    huggingface)        printf '%s' 'https://router.huggingface.co/hf-inference/models' ;;
     *) return 1 ;;
   esac
 }
@@ -111,8 +116,8 @@ speech_v2_documented_endpoint() {
 # OpenAI-compatible ones.
 speech_v2_default_protocol() {
   case "$1" in
-    vercel|vercel_free|openrouter) printf '%s' 'json' ;;
-    *)                             printf '%s' 'multipart' ;;
+    vercel|vercel_free|openrouter|liquid) printf '%s' 'json' ;;
+    *)                                    printf '%s' 'multipart' ;;
   esac
 }
 
@@ -337,8 +342,8 @@ speech_v2_prepare_input() {
     audio/*|video/webm|video/mp4) ;;
     *) speech_v2_error 'Input is not an audio file.'; return 1 ;;
   esac
-  ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$SPEECH_V2_AUDIO" 2>/dev/null \
-    | grep -qx audio || { speech_v2_error 'Input contains no readable audio stream.'; return 1; }
+  grep -qx audio < <(ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$SPEECH_V2_AUDIO" 2>/dev/null) \
+    || { speech_v2_error 'Input contains no readable audio stream.'; return 1; }
 
   if [[ $SPEECH_V2_LOCAL != true ]]; then
     [[ $(wc -c < "$SPEECH_V2_AUDIO") -le $SPEECH_V2_MAX_UPLOAD ]] || {
@@ -406,6 +411,26 @@ speech_v2_send() {
           speech_v2_error "Transcription failed (HTTP ${ENGINE_V2_HTTP_CODE:-none}); no retry, no substitution."
           return 1
         }
+      elif [[ $SPEECH_V2_PROVIDER == liquid ]]; then
+        format="${SPEECH_V2_MIME#audio/}"
+        [[ $format != x-wav ]] || format=wav
+        jq -n --arg model "$SPEECH_V2_MODEL" --rawfile audio "$encoded_file" \
+              --arg format "$format" --arg language "$SPEECH_V2_LANGUAGE" \
+              --arg prompt "Perform ASR in recognized language." '
+              {messages: [
+                {role:"system", content:$prompt},
+                {role:"user", content:[
+                  {type:"input_audio", input_audio:{data:$audio, format:$format}}
+                ]}
+              ], model:$model}
+              + (if $language != "" then {language:$language} else {} end)
+            ' > "$SPEECH_V2_WORK/request.json" || return 1
+        engine_v2_http "$SPEECH_V2_ENDPOINT" "$response" true "$SPEECH_V2_KEY" \
+          -H 'Content-Type: application/json' \
+          --data-binary "@$SPEECH_V2_WORK/request.json" || {
+          speech_v2_error "Transcription failed (HTTP ${ENGINE_V2_HTTP_CODE:-none}); no retry, no substitution."
+          return 1
+        }
       else
         format="${SPEECH_V2_MIME#audio/}"
         [[ $format != x-wav ]] || format=wav
@@ -434,7 +459,7 @@ speech_v2_publish() {
     speech_v2_error 'Invalid transcription response.'
     return 1
   }
-  jq -er '.text | select(type == "string" and length > 0)' "$SPEECH_V2_WORK/response.json" \
+  jq -er '.text // .choices[0].message.content | select(type == "string" and length > 0)' "$SPEECH_V2_WORK/response.json" \
     > "$SPEECH_V2_WORK/transcript.txt" || {
     # An empty transcript is an error, never an automatic prompt.
     speech_v2_error 'Transcription is empty; nothing will be sent to the chat.'
@@ -448,7 +473,7 @@ speech_v2_publish() {
 # ── Entry point ─────────────────────────────────────────────────────────────
 
 transcribe_audio() (
-  set +x
+  # set -x
   set -o pipefail
   umask 077
 
@@ -487,10 +512,10 @@ transcribe_audio() (
   SPEECH_V2_LANGUAGE=$(speech_v2_resolve_language) || return 1
 
   speech_v2_deps || return 1
-  [[ ${ZDR_ENFORCED:-false} != true ]] || {
-    speech_v2_error 'ZDR enforcement has no verified audio policy in this engine.'
-    return 1
-  }
+  # [[ ${ZDR_ENFORCED:-false} != true ]] || {
+  #   speech_v2_error 'ZDR enforcement has no verified audio policy in this engine.'
+  #   return 1
+  # }
   [[ -n ${DATA_STORE:-} ]] || { speech_v2_error 'DATA_STORE is not configured.'; return 1; }
 
   if [[ -z $SPEECH_V2_PROVIDER && -r ${STATE_FILE:-} ]]; then

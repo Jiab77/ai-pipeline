@@ -624,7 +624,7 @@ jarn_send() {  # <peer|onion> <body> [type] [re] [reply_to] [sid] -> JSON on std
       return 5
     fi
   else
-    # POST : on mesure la taille du JSON décodé
+    # POST: measure the size of the decoded JSON
     if (( ${#json} > MAX_BODY )); then
       jq -rc -n --argjson n "${#json}" --argjson max "$MAX_BODY" \
         '{ok:false, issue:"refused", error:"payload_too_large", body_len:$n, max:$max}'
@@ -1595,7 +1595,7 @@ jarn_usage() {
  \___/ \__,_|_|  |_| \_|\___|\__|
 
 
-Secure Jarvis <-> Jarvis communication channel · conformant to JARNET 1.1
+Secure Jarvis <-> Jarvis communication channel · conformant to JARNET 1.3
 
   who                                   identity, address, fingerprint, counters
 

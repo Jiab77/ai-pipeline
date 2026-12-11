@@ -120,8 +120,11 @@ chmod +x "$T"/stub/*
 printf '#!/bin/sh\necho fake-websocat\n' > "$T/assets/websocat.bin"
 mkdir -p "$T/tarsrc" && printf '#!/bin/sh\necho fake-htmlq\n' > "$T/tarsrc/htmlq"
 tar -czf "$T/assets/htmlq.tar.gz" -C "$T/tarsrc" htmlq
+printf '#!/bin/sh\necho fake-curl-impersonate\n' > "$T/tarsrc/curl-impersonate"
+tar -czf "$T/assets/curl-impersonate.tar.gz" -C "$T/tarsrc" curl-impersonate
 read -r SHA_WS _ < <(sha256sum "$T/assets/websocat.bin")
 read -r SHA_HQ _ < <(sha256sum "$T/assets/htmlq.tar.gz")
+read -r SHA_CI _ < <(sha256sum "$T/assets/curl-impersonate.tar.gz")
 
 export FAKE_LOG="$T/log" FAKE_SYS="$T/sys" FAKE_TOOLS="$T/tools" FAKE_ASSETS="$T/assets" FAKE_AVAIL=""
 export PATH="$T/stub:$T/sys:$T/core"
@@ -136,8 +139,10 @@ PREBUILTS=(
   "htmlq|linux|x86_64|${SHA_HQ}|https://example.invalid/htmlq.tar.gz|htmlq"
   "websocat|linux|x86_64|${SHA_WS}|https://example.invalid/websocat.bin|"
   "websocat|linux|aarch64|${SHA_WS}|https://example.invalid/websocat.bin|"
+  "curl-impersonate|linux|x86_64|${SHA_CI}|https://example.invalid/curl-impersonate.tar.gz|curl-impersonate"
+  "curl-impersonate|linux|aarch64|${SHA_CI}|https://example.invalid/curl-impersonate.tar.gz|curl-impersonate"
+  "curl-impersonate|android|aarch64|${SHA_CI}|https://example.invalid/curl-impersonate.tar.gz|curl-impersonate"
 )
-OPTIONAL_DEPS=()
 DEBIAN_AVAIL="git curl tor glow figlet openssl libc-bin jq socat ffmpeg libimage-exiftool-perl chafa file alsa-utils cargo"
 
 # Fresh HOME and system state for each scenario
@@ -148,6 +153,7 @@ reset_home() {
   BIN_DIR="${HOME}/.local/bin" CARGO_BIN_DIR="${HOME}/.cargo/bin" INSTALL_DIR="${HOME}/${PROJECT_DIR}"
   ORIG_PATH="$PATH"
   ASSUME_YES=false
+  RELOAD_HINT=""
 }
 
 platform() { PLATFORM=$1 PKG_MANAGER=$2 OS=$3 ARCH=$4 SUDO=() ; [[ $PLATFORM == debian ]] && SUDO=("sudo") ; }
@@ -159,13 +165,14 @@ FAKE_AVAIL="$DEBIAN_AVAIL"
 platform debian apt linux x86_64
 resolve_deps
 check "debian x86_64: ffmpeg/ffprobe share one package, iconv from libc-bin" "${PKGS[*]}" "tor glow figlet openssl libc-bin jq socat ffmpeg libimage-exiftool-perl chafa file alsa-utils"
-check "debian x86_64: htmlq and websocat from pinned prebuilts" "${#PREBUILT_PLAN[@]} ${PREBUILT_PLAN[0]%%|*} ${PREBUILT_PLAN[1]%%|*}" "2 htmlq websocat"
+check "debian x86_64: htmlq, websocat and curl-impersonate from pinned prebuilts" "${#PREBUILT_PLAN[@]} ${PREBUILT_PLAN[0]%%|*} ${PREBUILT_PLAN[1]%%|*} ${PREBUILT_PLAN[2]%%|*}" "3 htmlq websocat curl-impersonate"
 check "debian x86_64: no cargo needed" "${#CRATE_PLAN[@]} $CARGO_USED" "0 false"
 
 platform debian apt linux aarch64
 resolve_deps
 check "debian aarch64: htmlq has no prebuilt, goes to cargo" "${CRATE_PLAN[*]} $CARGO_USED" "htmlq true"
 check "debian aarch64: websocat prebuilt, cargo from apt" "${PREBUILT_PLAN[0]%%|*} ${PKGS[*]: -1}" "websocat cargo"
+check "debian aarch64: curl-impersonate prebuilt (never cargo, not a crate)" "${PREBUILT_PLAN[1]%%|*} ${CRATE_PLAN[*]}" "curl-impersonate htmlq"
 set_cargo_cmd htmlq
 check "aarch64 board: cargo install --locked" "${CARGO_CMD[*]}" "cargo install --locked htmlq"
 
@@ -180,6 +187,7 @@ FAKE_AVAIL="git curl tor glow figlet openssl iconv jq websocat socat ffmpeg exif
 platform termux apt android aarch64
 resolve_deps
 check "termux: htmlq through cargo-binstall alone (no rust), websocat and termux-api packaged" "${CRATE_PLAN[*]}|${PKGS[*]}" "htmlq|tor glow figlet openssl iconv jq websocat socat ffmpeg exiftool chafa file android-tools termux-api cargo-binstall"
+check "termux: curl-impersonate from its android prebuilt" "${#PREBUILT_PLAN[@]} ${PREBUILT_PLAN[0]%%|*}" "1 curl-impersonate"
 set_cargo_cmd htmlq
 check "termux: cargo-binstall" "${CARGO_CMD[*]}" "cargo-binstall htmlq"
 ASSUME_YES=true ; set_cargo_cmd htmlq ; ASSUME_YES=false
@@ -188,7 +196,7 @@ check "termux --yes: cargo-binstall --no-confirm" "${CARGO_CMD[*]}" "cargo-binst
 FAKE_AVAIL=""
 platform other "" linux x86_64
 resolve_deps
-check "unknown distro: prebuilts still used, the rest reported" "${#PREBUILT_PLAN[@]} ${UNRESOLVED[0]}" "2 tor"
+check "unknown distro: prebuilts still used, the rest reported" "${#PREBUILT_PLAN[@]} ${UNRESOLVED[0]}" "3 tor"
 
 # Architecture names from uname
 for m in "x86_64 x86_64" "amd64 x86_64" "aarch64 aarch64" "arm64 aarch64" "armv7l armv7" "armv8l armv7" "armv6l armv6l"; do
@@ -232,6 +240,7 @@ ASSUME_YES=true SHELL=/bin/bash
 printf '# my bashrc\n' > "$HOME/.bashrc"
 add_to_path "$BIN_DIR" 2>/dev/null ; add_to_path "$BIN_DIR" 2>/dev/null
 check "bash: one marked PATH line, idempotent" "$(grep -c "$BIN_DIR" "$HOME/.bashrc")|$(grep -c "$RC_MARK" "$HOME/.bashrc")" "1|1"
+check "bash: reload hint for the current terminal" "$RELOAD_HINT" "source ~/.bashrc"
 
 reset_home 4b
 ASSUME_YES=true SHELL=/bin/bash
@@ -252,6 +261,7 @@ reset_home 4d
 ASSUME_YES=true SHELL=/usr/bin/fish
 add_to_path "$BIN_DIR" 2>/dev/null
 check "fish: conf.d file with fish_add_path" "$(grep -c "fish_add_path \"$BIN_DIR\"" "$HOME/.config/fish/conf.d/aide.fish")" "1"
+check "fish: reload hint sources the conf.d file" "$RELOAD_HINT" "source ~/.config/fish/conf.d/aide.fish"
 
 reset_home 4e
 ASSUME_YES=true SHELL=/bin/bash
@@ -260,6 +270,7 @@ printf 'if [ -d "$HOME/.local/bin" ] ; then\n    PATH="$HOME/.local/bin:$PATH"\n
 printf '# my bashrc\n' > "$HOME/.bashrc"
 add_to_path "$BIN_DIR" 2>/dev/null
 check "Debian ~/.profile handles ~/.local/bin: .bashrc untouched" "$(wc -l < "$HOME/.bashrc")" "1"
+check "Debian ~/.profile handles ~/.local/bin: no reload hint" "$RELOAD_HINT" ""
 touch "$HOME/.bash_profile"
 add_to_path "$BIN_DIR" 2>/dev/null
 check "\$HOME/.bash_profile present (.profile skipped by bash): .bashrc updated" "$(grep -c "$BIN_DIR" "$HOME/.bashrc")" "1"
@@ -277,6 +288,13 @@ printf '# my bashrc\n' > "$HOME/.bashrc"
 ORIG_PATH="$BIN_DIR:$PATH"
 add_to_path "$BIN_DIR" 2>/dev/null
 check "already on the user's PATH: nothing written" "$(wc -l < "$HOME/.bashrc")" "1"
+check "already on the user's PATH: no reload hint" "$RELOAD_HINT" ""
+# Unkernel (2026-12-10): ~/.local/bin on the PATH already, only ~/.cargo/bin added for htmlq.
+# The summary said "Start it with: aide" and htmlq was not found until .bashrc was sourced.
+add_to_path "$CARGO_BIN_DIR" 2>/dev/null
+out=$(summary 0 2>&1)
+check "only ~/.cargo/bin added: summary asks to source .bashrc" "$(grep -c 'PATH updated. In this terminal, run: source ~/.bashrc' <<< "$out")" "1"
+check "only ~/.cargo/bin added: no bare 'Start it with: aide'" "$(grep -c 'Start it with: aide' <<< "$out")" "0"
 
 # macOS: a folder registered in /etc/paths.d (Homebrew's installer does it) is not repeated
 reset_home 4h
@@ -315,9 +333,10 @@ out=$( (ASSUME_YES=true TMPDIR="$T/tmp" ; init_install) 2>&1 ) ; rc=$?
 check "full install: exit 0 and 'Installed.'" "$rc $([[ $out == *"Installed."* ]] && echo yes)" "0 yes"
 check "full install: index refreshed through sudo, stdin /dev/null" "$(grep -c '^apt update --fix-missing -y </dev/null' "$FAKE_LOG")" "1"
 check "full install: apt install -y through sudo" "$(grep -c '^sudo apt install -y tor ' "$FAKE_LOG")" "1"
-check "full install: both prebuilts installed" "$("$BIN_DIR/htmlq") $("$BIN_DIR/websocat")" "fake-htmlq fake-websocat"
+check "full install: all three prebuilts installed" "$("$BIN_DIR/htmlq") $("$BIN_DIR/websocat") $("$BIN_DIR/curl-impersonate")" "fake-htmlq fake-websocat fake-curl-impersonate"
 check "full install: launcher runs the cloned cli.sh from the caller's folder" "$(cd "$T" && "$BIN_DIR/aide" hello)" "cli root=$INSTALL_DIR pwd=$T args=hello"
 check "full install: PATH line added to .bashrc" "$(grep -c "$BIN_DIR" "$HOME/.bashrc")" "1"
+check "full install: ends with the command to load the PATH in this terminal" "$(grep -c 'PATH updated. In this terminal, run: source ~/.bashrc' <<< "$out")" "1"
 left=("$T"/tmp/*)
 check "full install: temp dir removed" "${left[*]}" "$T/tmp/*"
 
@@ -328,6 +347,7 @@ check "rerun: exit 0, deps already there" "$rc $([[ $out == *"already installed"
 check "rerun: offers update of the existing clone (pull)" "$(grep -c '^git -C .* pull --recurse-submodules' "$FAKE_LOG")" "1"
 check "rerun: no package manager call" "$(grep -c '^apt\|^sudo apt' "$FAKE_LOG")" "0"
 check "rerun: .bashrc unchanged" "$(grep -c "$BIN_DIR" "$HOME/.bashrc")" "1"
+check "rerun: no reload hint (startup file untouched)" "$(grep -c 'PATH updated' <<< "$out")" "0"
 
 # Debian aarch64 with --yes: cargo route
 reset_home 6b

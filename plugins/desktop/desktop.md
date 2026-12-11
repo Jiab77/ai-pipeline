@@ -25,6 +25,19 @@ The worker runs in the background only for the bounded session. It keeps one D-B
 
 The current shell implementation uses GNU-style `stat` options. A compatible portal is required; the presence of GJS or PipeWire alone is not enough. If a dependency is missing, install it separately; the plugin does not install packages.
 
+Packages for the GJS worker, the GStreamer elements and `xkbcli`:
+
+```bash
+# Debian / Ubuntu
+sudo apt install gjs gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-pipewire \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good libxkbcommon-tools
+
+# Arch Linux (xkbcli ships with libxkbcommon)
+sudo pacman -S gjs gst-plugins-base gst-plugins-good gst-plugin-pipewire libxkbcommon
+```
+
+Then run `desktop.sh doctor` to check that the elements and the portal are found.
+
 ```bash
 ./plugins/desktop/desktop.sh doctor
 ./plugins/desktop/desktop.sh selftest

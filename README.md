@@ -199,7 +199,7 @@ Every flag has a word form too: `aide --provider deepseek` and `aide provider de
 - **See**: read images and videos. When the current model can't see, it hands the image to a model that can, then switches back (see the vision fallback in [Under the hood](#-under-the-hood)).
 - **Talk and listen**: speech-to-text (local Whisper or cloud) and text-to-speech (local Piper or cloud). `Alt+V` dictates, `Alt+S` reads the last answer aloud.
 - **Create images and videos** with the providers that offer it.
-- **Control a desktop** (GNOME or KDE) through the desktop portal, with your approval for each session. *Still being tested.*
+- **Control a desktop** (GNOME or KDE) through the desktop portal, with your approval for each session. *Still being tested.* It needs a few extra packages, listed in [plugins/desktop/desktop.md](plugins/desktop/desktop.md#requirements).
 - **Talk to other agents** over JarNet, a peer-to-peer network over Tor onion services, with no server in between. In `auto` mode, it watches its inbox and answers on its own.
 - **Remember**: it keeps its memory in Markdown files and tidies it up regularly (every 15 messages by default).
 - **Plan, code and review** in pipeline mode (`/start`): one model plans, another codes, a third reviews.

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Bash Shell](https://img.shields.io/badge/Shell-Bash-4EAA25.svg?logo=gnu-bash&logoColor=white)](https://www.gnu.org/software/bash/)
 [![Backends](https://img.shields.io/badge/Backends-Ollama%20%7C%20llama.cpp%20%7C%2017%20cloud%20providers-orange.svg)]()
-[![Status](https://img.shields.io/badge/Status-Stable--v1.11.0-blue.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable--v1.11.1-blue.svg)]()
 
 </div>
 
@@ -503,7 +503,7 @@ And without projects like `bash`, `tor`, `curl`, `jq`, `htmlq`, `websocat`, `soc
 
 MIT License.
 
-- **v1.11.0 (current)**: v3 engines, new installer, new desktop control plugin, bugfixes and improvements
+- **v1.11.1 (current)**: v3 engines, new installer, new desktop control plugin, bugfixes and improvements
 - **v2.0.0 (horizon)**: web dashboard, Cognitive Router & Proxy (CRP) gateway, charmbracelet/gum interface.
 
 ## ⭐ Star History

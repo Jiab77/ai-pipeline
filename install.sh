@@ -13,7 +13,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.3.1
+# Version: 0.3.2
 # ==============================================================================
 
 # Options
@@ -67,7 +67,7 @@ BREW_CPU_ABORT="only supported on Apple Silicon"
 # Internals
 # -----------------------------------------------------------------------------
 
-SCRIPT_VERSION="0.3.0"
+SCRIPT_VERSION="0.3.2"
 PROJECT_DIR="${PROJECT_URL##*/}"
 INSTALL_DIR="${HOME}/${PROJECT_DIR}"
 BIN_DIR="${HOME}/.local/bin"
@@ -202,7 +202,8 @@ confirm() {
   read -r answer < /dev/tty
   case $answer in
     ""|[yY]|[yY][eE][sS]) return 0 ;;
-    *) return 1 ;;
+    [nN]|[nN][oO]) return 1 ;;
+    *) log_warn "Unrecognized answer $(printf '%q' "$answer"): taken as no." ; return 1 ;;
   esac
 }
 

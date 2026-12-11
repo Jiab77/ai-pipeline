@@ -293,6 +293,7 @@ check "already on the user's PATH: no reload hint" "$RELOAD_HINT" ""
 # The summary said "Start it with: aide" and htmlq was not found until .bashrc was sourced.
 add_to_path "$CARGO_BIN_DIR" 2>/dev/null
 out=$(summary 0 2>&1)
+shopt -s extglob ; out=${out//$'\e'\[+([0-9;])m/} ; shopt -u extglob   # Colors would split the matched text
 check "only ~/.cargo/bin added: summary asks to source .bashrc" "$(grep -c 'PATH updated. In this terminal, run: source ~/.bashrc' <<< "$out")" "1"
 check "only ~/.cargo/bin added: no bare 'Start it with: aide'" "$(grep -c 'Start it with: aide' <<< "$out")" "0"
 
@@ -330,6 +331,7 @@ printf '# my bashrc\n' > "$HOME/.bashrc"
 # shellcheck disable=SC2329  # called by init_install
 detect_platform() { platform debian apt linux x86_64 ; }
 out=$( (ASSUME_YES=true TMPDIR="$T/tmp" ; init_install) 2>&1 ) ; rc=$?
+shopt -s extglob ; out=${out//$'\e'\[+([0-9;])m/} ; shopt -u extglob   # Colors would split the matched text
 check "full install: exit 0 and 'Installed.'" "$rc $([[ $out == *"Installed."* ]] && echo yes)" "0 yes"
 check "full install: index refreshed through sudo, stdin /dev/null" "$(grep -c '^apt update --fix-missing -y </dev/null' "$FAKE_LOG")" "1"
 check "full install: apt install -y through sudo" "$(grep -c '^sudo apt install -y tor ' "$FAKE_LOG")" "1"

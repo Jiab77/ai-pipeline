@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.8.7
+# Version: 1.8.8
 # ==============================================================================
 
 # Options
@@ -135,6 +135,10 @@ run_chat() {
 
     # Handle slash commands
     case $USER_MSG in
+      # Pasted block (several lines): a message, never a slash command (must stay the first pattern)
+      *$'\n'*)
+        LAST_USER_MSG="$USER_MSG" ; send_message "$USER_MSG"
+      ;;
       "/help")
         cat <<EOF
 
@@ -688,7 +692,7 @@ EOF
         migrate_key_chest "$arg"
       ;;
       "/quit"|"/exit"|"/bye") break ;;
-      *$'\n'*)  # Pasted block (several lines): a message, never a slash command
+      *)
         LAST_USER_MSG="$USER_MSG" ; send_message "$USER_MSG"
       ;;
     esac

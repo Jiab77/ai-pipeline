@@ -6,7 +6,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.0.2
+# Version: 0.0.3
 # ==============================================================================
 
 set -euo pipefail
@@ -31,8 +31,8 @@ command -v gh  >/dev/null 2>&1 || { echo -e "\nERROR: gh not found\n" >&2; exit 
 
 # Tag source: $1 argument, fallback to core.sh header version
 TAG="${1:-v$(grep -m1 '# Version' core.sh | awk '{print $3}')}"
-if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo -e "\nERROR: invalid tag '$TAG' (expected ^v[0-9]+\.[0-9]+\.[0-9]+$)\n" >&2
+if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$ ]]; then
+  echo -e "\nERROR: invalid tag '$TAG' (expected vX.Y.Z or vX.Y.Z+suffix)\n" >&2
   exit 1
 fi
 

@@ -494,7 +494,7 @@ To share files between your phone and your computer, **[LocalSend](https://local
 ## 🙏 Acknowledgments
 
 This project wouldn't exist without the support of my family and friends, and the inspiration
-from Phrack and the THC group.
+from [Phrack](https://phrack.org) and the [THC](https://thc.org) group.
 
 And without projects like `bash`, `tor`, `curl`, `jq`, `htmlq`, `websocat`, `socat`, `ffmpeg`,
 `exiftool` and the common Unix tools, none of this would have been possible.

@@ -836,12 +836,12 @@ summary() {
   fi
   # A PATH change made by this script never reaches the current terminal: tell how to load it
   if [[ -n $RELOAD_HINT ]]; then
-    log_info "PATH updated. In this terminal, run: ${RELOAD_HINT}"
-    log_info "Then start it with: ${BIN_NAME} (new terminals are ready already)"
+    log_info "PATH updated. In this terminal, run: ${CLR_B_YELLOW}${RELOAD_HINT}${ANSI_RESET}"
+    log_info "Then start it with: ${CLR_B_YELLOW}${BIN_NAME}${CLR_B_WHITE} (new terminals are ready already)${ANSI_RESET}"
   elif path_has "$BIN_DIR"; then
-    log_info "Start it with: ${BIN_NAME}"
+    log_info "Start it with: ${CLR_B_YELLOW}${BIN_NAME}${ANSI_RESET}"
   else
-    log_info "Start it with: ${BIN_DIR}/${BIN_NAME} (or '${BIN_NAME}' in a new terminal)"
+    log_info "Start it with: ${CLR_B_YELLOW}${BIN_DIR}/${BIN_NAME}${CLR_B_WHITE} (or '${CLR_B_YELLOW}${BIN_NAME}${CLR_B_WHITE}' in a new terminal)${ANSI_RESET}"
   fi
 }
 

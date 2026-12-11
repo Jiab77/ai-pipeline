@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.9.1
+# Version: 0.9.2
 # ==============================================================================
 # ------------------------------------------------------------------------------
 # AUDIT CHANGELOG:
@@ -778,7 +778,11 @@ create_image() {
   [[ -n $resolution_val && $resolution_val != "null" ]] && img_args+=(--resolution "$resolution_val")
   [[ -n $format_val && $format_val != "null" ]] && img_args+=(--format "$format_val")
 
-  generate_image "${img_args[@]}"
+  # Engine contract: last stdout line = bare output path (the engine already runs in a subshell)
+  local out
+  out=$(generate_image "${img_args[@]}") || exit $?
+  printf '%s\n' "$out"
+  preview_image "${out##*$'\n'}"
 }
 
 # 13. Edit an existing image via the image.v2.sh engine (OpenAI /images/edits)
@@ -823,7 +827,11 @@ edit_image() {
   [[ -n $size_val && $size_val != "null" ]] && img_args+=(--size "$size_val")
   [[ -n $format_val && $format_val != "null" ]] && img_args+=(--format "$format_val")
 
-  modify_image "${img_args[@]}"
+  # Engine contract: last stdout line = bare output path (the engine already runs in a subshell)
+  local out
+  out=$(modify_image "${img_args[@]}") || exit $?
+  printf '%s\n' "$out"
+  preview_image "${out##*$'\n'}"
 }
 
 # 14. Generate a video via the video.v2.sh engine (autonomous generation path)
@@ -1151,14 +1159,8 @@ create_avatar() {
   # Return generated avatar path: visual detection loop will automatically inject it
   echo "$avatar_file"
 
-  # Render generated avatar directly in terminal
-  if [[ -n $(command -v chafa 2>/dev/null) ]]; then
-    chafa --label on \
-          --link on \
-          --align "top,center" \
-          --size 48x24 "$avatar_file" \
-          > /dev/tty    # bypass the pipeline, direct to terminal (thanks Jarvis :P)
-  fi
+  # Render generated avatar directly in terminal (bypasses the pipeline, thanks Jarvis :P)
+  preview_image "$avatar_file"
 }
 
 # ==============================================================================

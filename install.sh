@@ -13,7 +13,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.3.0
+# Version: 0.3.1
 # ==============================================================================
 
 # Options
@@ -30,15 +30,13 @@ BIN_NAME="aide"
 CLI_FILE="cli.sh"
 
 # Commands the pipeline uses (command names: packages are resolved at run time)
-BIN_DEPS=("git" "curl" "tor" "glow" "figlet" "awk" "sed" "openssl" "iconv" "jq" "htmlq" "websocat" "socat" "ffmpeg" "ffprobe" "exiftool" "chafa" "file" "grep" "cut" "tr" "printf")
+BIN_DEPS=("git" "curl" "tor" "glow" "figlet" "awk" "sed" "openssl" "iconv" "jq" "htmlq" "websocat" "curl-impersonate" "socat" "ffmpeg" "ffprobe" "exiftool" "chafa" "file" "grep" "cut" "tr" "printf")
 BIN_DEPS_LINUX=("arecord")                        # Mic recording (Alt+V), desktop Linux only
 BIN_DEPS_TERMUX=("adb" "termux-clipboard-get")    # termux-api provides the termux-* commands
 
-# Commands that may come from a prebuilt binary or cargo when no package provides them
+# Commands that may be built with cargo when neither a package nor a prebuilt binary provides them
+# (any command listed in PREBUILTS below is tried as a prebuilt binary first)
 CRATE_DEPS=("htmlq" "websocat")
-
-# Optional: recommended for web_fetch against anti-bot protections
-OPTIONAL_DEPS=("curl-impersonate")
 
 # Pinned prebuilt binaries: "command|os|arch|sha256|url|archive member (empty = raw binary)"
 # - htmlq publishes no checksum: its digest was computed from the release asset (2026-12-07)
@@ -99,6 +97,9 @@ PREBUILT_PLAN=()
 CRATE_PLAN=()
 UNRESOLVED=()
 CARGO_USED=false
+
+# Set by add_to_path when it writes to a startup file
+RELOAD_HINT=""
 
 # -----------------------------------------------------------------------------
 # Terminal Formatting
@@ -197,7 +198,7 @@ confirm() {
     log_warn "No terminal to ask: '$1' skipped (rerun with --yes to accept)."
     return 1
   fi
-  printf '%s [Y/n] ' "$1" > /dev/tty
+  printf '\n%s [Y/n] ' "$1" > /dev/tty
   read -r answer < /dev/tty
   case $answer in
     ""|[yY]|[yY][eE][sS]) return 0 ;;
@@ -226,7 +227,7 @@ show_banner() {
 EOF
   fi
   echo -e "${CLR_B_CYAN}🔮 ${AI_NAME} $launch_mode Script | Version $SCRIPT_VERSION 🔮${ANSI_RESET}"
-  echo -e "${CLR_DIM}Lead: Jiab77 | AI Sorcerer: $AI_NAME (DeepSeek)${ANSI_RESET}\n"
+  echo -e "${CLR_DIM}Lead: Jiab77 | AI Sorcerer: $AI_NAME / Claude${ANSI_RESET}\n"
 }
 
 print_help() {
@@ -297,6 +298,7 @@ set_pkg_candidates() {
     arecord) PKG_CANDIDATES=("alsa-utils") ;;
     iconv) PKG_CANDIDATES=("libc-bin" "glibc" "iconv" "libiconv") ;;
     cargo) PKG_CANDIDATES=("cargo" "rust") ;;
+    curl-impersonate) PKG_CANDIDATES=("lexiforest/tap/curl-impersonate" "curl-impersonate") ;;   # Homebrew tap on macOS
     *) PKG_CANDIDATES=("$1") ;;
   esac
 }
@@ -378,7 +380,7 @@ resolve_deps() {
   for cmd in "${MISSING[@]}"; do
     if resolve_pkg "$cmd"; then
       continue
-    elif is_crate_dep "$cmd" && find_prebuilt "$cmd"; then
+    elif find_prebuilt "$cmd"; then
       PREBUILT_PLAN+=("$PREBUILT")
     elif is_crate_dep "$cmd"; then
       CRATE_PLAN+=("$cmd")
@@ -581,26 +583,12 @@ install_crates() {
   return $rc
 }
 
-install_optional() {
-  local cmd
-  for cmd in "${OPTIONAL_DEPS[@]}"; do
-    has_cmd "$cmd" && continue
-    if find_prebuilt "$cmd"; then
-      confirm "Install optional '${cmd}' (recommended for web_fetch against anti-bot protections)?" && install_prebuilt "$PREBUILT"
-    elif [[ $PLATFORM == "macos" ]]; then
-      log_info "Recommended for advanced web scraping: brew install lexiforest/tap/curl-impersonate"
-    fi
-  done
-  return 0
-}
-
 install_deps() {
   local entry rc=0
 
   resolve_deps
   if [[ ${#MISSING[@]} -eq 0 ]]; then
     log_success "All required dependencies are already installed."
-    install_optional
     return 0
   fi
 
@@ -635,7 +623,6 @@ install_deps() {
     fi
   fi
 
-  install_optional
   return $rc
 }
 
@@ -777,6 +764,9 @@ add_to_path() {
     # shellcheck disable=SC2016  # $PATH must stay literal in the startup file
     printf '\n# %s\nexport PATH="%s:$PATH"\n' "$RC_MARK" "$dir" >> "$RC_FILE" || return 1
   fi
+  # The command that loads the new PATH in the current terminal (bash, zsh and fish all have 'source')
+  RELOAD_HINT="source ${RC_FILE}"
+  [[ $RC_FILE == "$HOME"/* ]] && RELOAD_HINT="source ~/${RC_FILE#"$HOME"/}"
   log_success "'${dir}' added to the PATH in '${RC_FILE}' (open a new terminal)."
 }
 
@@ -843,7 +833,11 @@ summary() {
   else
     log_warn "Installed with remaining steps (see above). Rerun the installer once they are fixed."
   fi
-  if path_has "$BIN_DIR"; then
+  # A PATH change made by this script never reaches the current terminal: tell how to load it
+  if [[ -n $RELOAD_HINT ]]; then
+    log_info "PATH updated. In this terminal, run: ${RELOAD_HINT}"
+    log_info "Then start it with: ${BIN_NAME} (new terminals are ready already)"
+  elif path_has "$BIN_DIR"; then
     log_info "Start it with: ${BIN_NAME}"
   else
     log_info "Start it with: ${BIN_DIR}/${BIN_NAME} (or '${BIN_NAME}' in a new terminal)"

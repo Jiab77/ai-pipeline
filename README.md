@@ -134,16 +134,16 @@ For those who rightly don't trust `curl | bash`.
 
 ```bash
 # Debian / Ubuntu
-sudo apt install git curl jq sed tor glow figlet openssl socat ffmpeg libimage-exiftool-perl file alsa-utils
+sudo apt install git curl jq sed tor glow figlet openssl socat ffmpeg libimage-exiftool-perl chafa file alsa-utils
 
 # Arch Linux
-paru -Syu git curl jq sed tor glow figlet openssl websocat htmlq socat ffmpeg perl-image-exiftool file alsa-utils
+paru -Syu git curl jq sed tor glow figlet openssl websocat htmlq socat ffmpeg perl-image-exiftool chafa file alsa-utils
 
 # macOS (https://brew.sh)
-brew install git curl jq glow tor htmlq openssl websocat figlet socat ffmpeg exiftool file
+brew install git curl jq glow tor htmlq openssl websocat figlet socat ffmpeg exiftool chafa file
 
 # Termux
-pkg install git curl jq sed figlet openssl openssl-tool android-tools tor socat ffmpeg exiftool file termux-api websocat
+pkg install git curl jq sed figlet openssl openssl-tool android-tools tor socat ffmpeg exiftool chafa file termux-api websocat
 ```
 
 `htmlq` is required. If your package manager doesn't have it:
@@ -153,6 +153,11 @@ cargo install htmlq             # Linux
 cargo install --locked htmlq    # Raspberry Pi, Unkernel
 cargo-binstall htmlq            # Termux
 ```
+
+`websocat` and `curl-impersonate` are required too. Debian has neither: take the binaries from
+their releases ([websocat](https://github.com/vi/websocat/releases),
+[curl-impersonate](https://github.com/lexiforest/curl-impersonate/releases)), or let the installer
+fetch them, pinned and checksum-verified. On macOS: `brew install lexiforest/tap/curl-impersonate`.
 
 **2. Get the project and start it**
 
@@ -260,6 +265,7 @@ Rule of thumb: about 1 GB of RAM per billion parameters at q4.
 | `USE_TOR` | Route traffic through Tor (default: true) |
 | `RUN_MODE` | Default mode: `chat`, `auto`, `simple` |
 | `DETECT_MODE` | Automatic media file detection: `images`, `videos`, `all`, `off` |
+| `IMAGE_PREVIEW` | Show generated images in the terminal with `chafa`: `on`, `off` (default: on) |
 | `BACKEND` | Default backend: `ollama`, `llamacpp`, `external` |
 | `PROVIDER` | Default cloud provider |
 | `USER_MODEL` | Default cloud model |
@@ -299,6 +305,7 @@ Rule of thumb: about 1 GB of RAM per billion parameters at q4.
 | `/draw <prompt> [...]` | Generate an image (`--ratio`, `--size`, `--model`, `--provider`) |
 | `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
 | `/thinking [on\|off]` | Show or hide the model's reasoning |
+| `/preview [on\|off]` | Show or hide generated images in the terminal (needs `chafa`) |
 | `/effort [level]` | Reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `/lang [code]` | Voice language: `fr`, `en`, `de`, `it`… |
 | `/detect [type]` | Automatic media detection: `images`, `videos`, `all`, `off` |

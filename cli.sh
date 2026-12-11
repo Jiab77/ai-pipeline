@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.8.6
+# Version: 1.8.7
 # ==============================================================================
 
 # Options
@@ -152,6 +152,7 @@ ${CLR_B_CYAN}✨ Available Commands ✨${ANSI_RESET}
   ${CLR_B_GREEN}/voice [provider]${ANSI_RESET}              • Change / set voice provider
   ${CLR_B_GREEN}/speech [provider]${ANSI_RESET}             • Change / set speech provider
   ${CLR_B_GREEN}/model [name]${ANSI_RESET}                  • Change / set active model
+  ${CLR_B_GREEN}/preview [value]${ANSI_RESET}               • Change / set terminal image rendering (on, off)
   ${CLR_B_GREEN}/thinking [value]${ANSI_RESET}              • Change / set active model reasoning display (on, off)
   ${CLR_B_GREEN}/effort [level]${ANSI_RESET}                • Change / set active model reasoning effort (none, minimal, low, medium, high, xhigh, max) -- default: $REASONING_EFFORT
   ${CLR_B_GREEN}/memory [type]${ANSI_RESET}                 • Change / set active memory structure (full, index) -- default: $MEMORY_STRUCTURE_TYPE
@@ -256,23 +257,26 @@ EOF
         fi
       ;;
       "/draw"|"/draw "*)
-        local draw_input="${USER_MSG#"/draw"}"
+        local draw_input="${USER_MSG#"/draw"}" draw_out
+        local -a draw_args=() draw_opts=()
         draw_input="${draw_input# }"
         if [[ $draw_input == --* ]]; then
           # Options only — generate_image will use its default prompt
-          # shellcheck disable=SC2086  # Intentional word-splitting into separate args
-          generate_image $draw_input
+          # Split on whitespace into separate args (read -a: no glob expansion of the user's text)
+          read -r -a draw_args <<< "$draw_input"
         elif [[ $draw_input == *" --"* ]]; then
           # Split the prompt (before the first option) from the options (after it)
           local draw_prompt="${draw_input%% --*}"
           local draw_flags="${draw_input#*" --"}"
-          # shellcheck disable=SC2086  # Intentional word-splitting into separate args
-          generate_image "$draw_prompt" --${draw_flags}
+          read -r -a draw_opts <<< "--${draw_flags}"
+          draw_args=("$draw_prompt" "${draw_opts[@]}")
         elif [[ -n $draw_input ]]; then
-          generate_image "$draw_input"
-        else
-          generate_image
+          draw_args=("$draw_input")
         fi
+        # Engine contract: last stdout line = bare output path (the engine already runs in a subshell)
+        draw_out=$(generate_image "${draw_args[@]}")
+        [[ -n $draw_out ]] && printf '%s\n' "$draw_out"
+        preview_image "${draw_out##*$'\n'}"
       ;;
       "/imagine"|"/imagine "*)
         local video_input="${USER_MSG#"/imagine"}"
@@ -528,6 +532,21 @@ EOF
         # log_step "New active model: ${CLR_B_YELLOW}${active_model}${ANSI_RESET}"
         USER_MODEL="${USER_MSG#"/model "}"
         change_model "$USER_MODEL"
+      ;;
+      "/preview")
+        log_step "Terminal image rendering: ${CLR_B_YELLOW}${IMAGE_PREVIEW}${ANSI_RESET}"
+        log_info "Toggle terminal image rendering with ${CLR_B_YELLOW}/preview <on|off>${ANSI_RESET}"
+      ;;
+      "/preview "*)
+        local preview_value="${USER_MSG#"/preview "}"
+        case $preview_value in
+          on|off)
+            IMAGE_PREVIEW="$preview_value"
+            log_step "Terminal image rendering: ${CLR_B_YELLOW}${IMAGE_PREVIEW}${ANSI_RESET}"
+            set_state   # Update new state
+          ;;
+          *) log_warn "Unknown image rendering value '${preview_value}' — supported: on, off" ;;
+        esac
       ;;
       "/thinking")
         log_step "Model reasoning display: ${CLR_B_YELLOW}${REASONING_DISPLAY}${ANSI_RESET}"

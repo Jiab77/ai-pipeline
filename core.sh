@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.11.0
+# Version: 1.11.1
 # ==============================================================================
 
 # Idempotent sourcing guard — allow safe re-sourcing (composition root pattern)
@@ -46,6 +46,7 @@ HEARTBEAT_THRESHOLD=15
 DETECT_MODE="${DETECT_MODE:-off}"                                   # Visual feedback auto-detection (images|videos|all|off)
 REASONING_EFFORT="${REASONING_EFFORT:-medium}"                      # Set default reasoning effort (none|minimal|low|medium|high|xhigh|max)
 REASONING_DISPLAY="${REASONING_DISPLAY:-on}"                        # Set default reasoning display (on|off)
+export IMAGE_PREVIEW="${IMAGE_PREVIEW:-on}"                         # Show generated images in the terminal with chafa (on|off); exported so tools.sh honors it
 REASONING_EFFORT_LEVELS=(none minimal low medium high xhigh max)    # Reasoning effort levels accepted by /effort and --effort, lowest first
 MAX_OUTPUT_TOKENS="${MAX_OUTPUT_TOKENS:-128000}"
 ENGINE_VERSION="${ENGINE_VERSION:-.v3}"                             # Select engine version
@@ -287,6 +288,25 @@ get_term_width() {
   echo "$TERM_WIDTH"
 }
 
+# Show an image in the terminal with chafa, when there is a terminal to show it on.
+# Written to /dev/tty only: a tool's stdout (read by the model) stays the bare path.
+# Usage: preview_image <file>
+preview_image() {
+  [[ $IMAGE_PREVIEW == "on" && -s $1 ]] || return 0
+  command -v chafa >/dev/null 2>&1 || return 0
+  { : > /dev/tty; } 2>/dev/null || return 0   # No terminal: web UI, server mode
+  # An unknown option makes chafa exit 2 with nothing printed: step down instead of silently
+  # showing nothing. Options appeared in --link 1.18.0, --label 1.16.0, --align 1.14.0
+  # (seen on Termux and macOS; Debian 12 ships 1.12.4, Debian 13 ships 1.14.5)
+  local display_position="top,center"
+  local display_size="48x24"
+  chafa --label on --link on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
+    || chafa --label on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
+    || chafa --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
+    || chafa --size "$display_size" "$1" > /dev/tty 2>/dev/null
+  return 0
+}
+
 # Draw full width visual horizontal line
 draw_line() {
   local char="${1:-─}"
@@ -492,7 +512,7 @@ show_banner() {
 EOF
   fi
   echo -e "${CLR_B_CYAN}🔮 ${AI_NAME} $(create_link "https://github.com/jiab77/ai-pipeline" "AI Pipeline") | Version $(get_self_version) 🔮${ANSI_RESET}"
-  echo -e "${CLR_DIM}Lead: $(create_link "https://github.com/jiab77" "Jiab77") | AI Sorcerer: ${AI_NAME}${ANSI_RESET}"
+  echo -e "${CLR_DIM}Lead: $(create_link "https://github.com/jiab77" "Jiab77") | AI Sorcerer: ${AI_NAME} / Claude${ANSI_RESET}"
   echo -e "${CLR_DIM}Link: ${ANSI_RESET}$(create_link "https://github.com/jiab77/ai-pipeline")"
   echo
 }
@@ -1462,7 +1482,8 @@ download_local_models() {
 }
 
 get_all_providers() {
-  local providers ; providers=$(jq -rc '. | keys | @csv' "$PROVIDERS_CONFIG" 2>/dev/null)
+  # Sorted like 'keys'; a provider marked "disabled" is not offered (see set_api_provider)
+  local providers ; providers=$(jq -rc '[to_entries[] | select(.value.status != "disabled") | .key] | sort | @csv' "$PROVIDERS_CONFIG" 2>/dev/null)
   if [[ -n $providers ]]; then
     providers="${providers//\"/}" ; providers="${providers//,/, }"
     echo -n "$providers"
@@ -1674,6 +1695,7 @@ set_state() {
      --arg schema "${BASE_TOOLS##*/}" \
      --arg model "$CHAT_MODEL" \
      --arg vision "$VISION_MODEL" \
+     --arg preview "$IMAGE_PREVIEW" \
      --arg thinking "$REASONING_DISPLAY" \
      --arg effort "$REASONING_EFFORT" \
      --arg detect "$DETECT_MODE" \
@@ -1693,6 +1715,7 @@ set_state() {
        schema: $schema,
        model: $model,
        vision: $vision,
+       preview: $preview,
        thinking: $thinking,
        effort: $effort,
        detect: $detect,
@@ -4794,7 +4817,8 @@ ${ANSI_BOLD}${CLR_B_YELLOW}OPTIONS / FLAGS:${ANSI_RESET}
   ${CLR_B_GREEN}--voice <provider>${ANSI_RESET}         Set AI voice engine provider
   ${CLR_B_GREEN}--speech <provider>${ANSI_RESET}        Set AI speech engine provider
   ${CLR_B_GREEN}--model <name>${ANSI_RESET}             Set AI model name to use
-  ${CLR_B_GREEN}--thinking <value>${ANSI_RESET}         Set AI model reasoning display (on, off)
+  ${CLR_B_GREEN}--preview <value>${ANSI_RESET}          Set AI image rendering in terminal (on, off) -- default: $IMAGE_PREVIEW
+  ${CLR_B_GREEN}--thinking <value>${ANSI_RESET}         Set AI model reasoning display (on, off) -- default: $REASONING_DISPLAY
   ${CLR_B_GREEN}--effort <level>${ANSI_RESET}           Set AI model reasoning effort (none, minimal, low, medium, high, xhigh, max) -- default: $REASONING_EFFORT
   ${CLR_B_GREEN}--memory <type>${ANSI_RESET}            Set AI memory structure type (full, index) -- default: $MEMORY_STRUCTURE_TYPE
   ${CLR_B_GREEN}--server <type>${ANSI_RESET}            Start backend API server (ollama, llamacpp, whispercpp, web)
@@ -4827,7 +4851,8 @@ ${ANSI_BOLD}${CLR_B_YELLOW}COMMANDS:${ANSI_RESET}
   ${CLR_B_GREEN}voice <provider>${ANSI_RESET}           Set AI voice engine provider
   ${CLR_B_GREEN}speech <provider>${ANSI_RESET}          Set AI speech engine provider
   ${CLR_B_GREEN}model <name>${ANSI_RESET}               Set AI model name to use
-  ${CLR_B_GREEN}thinking <value>${ANSI_RESET}           Set AI model reasoning display (on, off)
+  ${CLR_B_GREEN}preview <value>${ANSI_RESET}            Set AI image rendering in terminal (on, off) -- default: $IMAGE_PREVIEW
+  ${CLR_B_GREEN}thinking <value>${ANSI_RESET}           Set AI model reasoning display (on, off) -- default: $REASONING_DISPLAY
   ${CLR_B_GREEN}effort <level>${ANSI_RESET}             Set AI model reasoning effort (none, minimal, low, medium, high, xhigh, max) -- default: $REASONING_EFFORT
   ${CLR_B_GREEN}memory <type>${ANSI_RESET}              Set AI memory structure type (full, index) -- default: $MEMORY_STRUCTURE_TYPE
   ${CLR_B_GREEN}server <type>${ANSI_RESET}              Start backend API server (ollama, llamacpp, whispercpp, web)
@@ -4921,6 +4946,7 @@ parse_cli_args() {
       --voice|voice) VOICE_PROVIDER="${2:-}" ; shift 2 ;;
       --speech|speech) SPEECH_PROVIDER="${2:-}" ; shift 2 ;;
       --model|model) USER_MODEL="${2:-}" ; shift 2 ;;
+      --preview|preview) IMAGE_PREVIEW="${2:-}" ; shift 2 ;;
       --thinking|thinking) REASONING_DISPLAY="${2:-}" ; shift 2 ;;
       --effort|effort)
         is_valid_effort "${2:-}" || error "Unsupported reasoning effort '${2:-}' — supported: ${REASONING_EFFORT_LEVELS[*]}"

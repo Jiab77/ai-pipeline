@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.11.1
+# Version: 1.11.2
 # ==============================================================================
 
 # Idempotent sourcing guard — allow safe re-sourcing (composition root pattern)
@@ -2483,8 +2483,8 @@ api_call_type_completions() {
 
   # Provider selector
   case $PROVIDER in
-    # Vercel / Vercel Free
-    vercel*)
+    # Vercel
+    vercel)
       # Apply ZDR policy when enabled
       if [[ $ZDR_ENFORCED == true ]]; then
         [[ $DEBUG == true ]] && log_debug "🔒 ${CLR_B_CYAN}[ZDR]${ANSI_RESET} Zero Data Retention payload injection enforced for Vercel AI Gateway."
@@ -2502,6 +2502,62 @@ api_call_type_completions() {
             -H "x-title: ${ATTRIBUTION_TITLE}" \
             -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
+    ;;
+
+    # Vercel Free (free-tier -- rate-limited unfortunately)
+    vercel_free)
+      # Apply ZDR policy when enabled
+      if [[ $ZDR_ENFORCED == true ]]; then
+        [[ $DEBUG == true ]] && log_debug "🔒 ${CLR_B_CYAN}[ZDR]${ANSI_RESET} Zero Data Retention payload injection enforced for Vercel AI Gateway."
+        payload=$(jq -rc '.providerOptions.gateway.zeroDataRetention = true' <<< "$payload" 2>/dev/null)
+      fi
+
+      # Disallow prompt training by default
+      payload=$(jq -rc '.providerOptions.gateway.disallowPromptTraining = true' <<< "$payload" 2>/dev/null)
+
+      # Vercel rate-limiter handling code
+      local response attempt=1 max_attempts=3
+      while (( attempt <= max_attempts )); do
+        # Send custom payload and capture the output
+        response=$(curl "${curl_opts[@]}" "${url}" \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
+          -A "$USER_AGENT" \
+          -d @- <<< "$payload" 2>/dev/null)
+
+        # Parse potential errors from the response
+        local error_type error_msg wait_time
+        error_type=$(jq -r '.error.type // empty' <<<"$response" 2>/dev/null)
+        error_msg=$(jq -r '.error.message // empty' <<<"$response" 2>/dev/null)
+        wait_time=""
+
+        # Check if we triggered a rate limit (TPM/RPM/TPD exceeded) and
+        # extract seconds (s) from the wait message
+        if [[ $error_type == "rate_limit_exceeded" && \
+              $error_msg =~ Retry[[:space:]]after[[:space:]]([0-9]+([.][0-9]+)?)s ]]; then
+
+          # Convert duration to total seconds and add 1s security padding
+          wait_time=$(( ${BASH_REMATCH[1]%.*} + 1 ))
+
+          # Waiting time too long: Leaving the loop
+          if (( wait_time > 60 )); then
+            jq -rc . <<<"$response"
+            return 0
+          fi
+
+          log_warn "${CLR_B_YELLOW}[RATE LIMIT]${ANSI_RESET} Vercel: ${wait_time}s (tentative ${attempt}/${max_attempts})"
+          sleep "$wait_time"
+          ((attempt++))
+          continue
+        fi
+
+        # Success or non-rate-limit error, return output and exit loop
+        jq -rc . <<<"$response"
+        return 0
+      done
+
+      # If all retries failed, return last response
+      jq -rc . <<<"$response"
     ;;
 
     # Hugging Face
@@ -3397,7 +3453,8 @@ normalize_provider_models() {
             (if ((.type // "text") != "text") then (.type | .[0:1] | ascii_upcase) else "" end) ] | join("")) ] | @tsv'
     ;;
     vercel*)
-      jq -r '.data[] | [ .id, (.name // "-"), (.context_window // "-"), "-", "-",
+      jq -r '.data[] | [ .id, (.name // "-"), (.context_window // "-"),
+        (.pricing.input // "-"), (.pricing.output // "-"),
         ([ (if ((.tags // []) | index("vision")) then "V" else "" end),
             (if ((.tags // []) | index("reasoning")) then "R" else "" end),
             (if ((.tags // []) | index("tool-use")) then "T" else "" end),

@@ -1128,7 +1128,7 @@
     "docs": {
       "base": "https://vercel.com/docs/ai-gateway",
       "intro": "/getting-started",
-      "models": "https://ai-gateway.vercel.sh/v1/models",
+      "models": "https://vercel.com/ai-gateway/models?sortField=releaseDate&npt=true",
       "files": "/sdks-and-apis/openai-chat-completions/images",
       "chat": "/sdks-and-apis/openai-chat-completions/rest-api",
       "images": "/sdks-and-apis/openai-chat-completions/image-generation",
@@ -1342,7 +1342,7 @@
     "docs": {
       "base": "https://vercel.com/docs/ai-gateway",
       "intro": "/getting-started",
-      "models": "https://ai-gateway.vercel.sh/v1/models",
+      "models": "https://vercel.com/ai-gateway/models?freeTier=true&sortField=releaseDate&npt=true",
       "files": "/sdks-and-apis/openai-chat-completions/images",
       "chat": "/sdks-and-apis/openai-chat-completions/rest-api",
       "images": "/sdks-and-apis/openai-chat-completions/image-generation",
@@ -1354,14 +1354,131 @@
     },
     "default": {
       "memory": "index",
-      "model": "zai/glm-5.3-flash",
+      "model": "alibaba/qwen4-35b-a3b",
       "vision": true,
-      "image": false,
-      "edit": false,
+      "image": true,
+      "edit": true,
       "video": false,
-      "voice": false,
-      "speech": false,
+      "voice": true,
+      "speech": true,
       "zdr": false
+    },
+    "image": {
+      "t2i": {
+        "protocol": "openai-images",
+        "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "tags",
+              "values": [
+                "image-generation"
+              ]
+            }
+          ]
+        },
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "variants_by": "type",
+        "variants": {
+          "language": {
+            "protocol": "chat-image",
+            "endpoint": "https://ai-gateway.vercel.sh/v1/chat/completions",
+            "options": []
+          },
+          "image": {
+            "protocol": "openai-images",
+            "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations"
+          }
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai",
+        "note": "The model decides the path: catalogue type 'language' uses chat completions, 'image' uses the Images API. Without --model, the first image-generation model of the catalogue is used."
+      },
+      "i2i": {
+        "protocol": "openai-images-edit",
+        "endpoint": "https://ai-gateway.vercel.sh/v1/images/edits",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "tags",
+              "values": [
+                "image-generation"
+              ]
+            },
+            {
+              "field": "type",
+              "values": [
+                "image"
+              ]
+            }
+          ]
+        },
+        "image_field": "image",
+        "options": [
+          "size",
+          "format"
+        ],
+        "formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "limits": {
+          "max_upload": 52428800
+        }
+      }
+    },
+    "voice": {
+      "tts": {
+        "protocol": "vercel-speech",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/speech-model",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "speech"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-speech-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/text-to-speech"
+      },
+      "stt": {
+        "protocol": "vercel-transcription",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/transcription-model",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": [
+                "transcription"
+              ]
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-transcription-model-specification-version": "4"
+        },
+        "limits": {
+          "max_upload": 26214400
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/speech-to-text"
+      }
     }
   },
   "xai": {

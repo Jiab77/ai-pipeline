@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.11.2
+# Version: 1.11.3
 # ==============================================================================
 
 # Idempotent sourcing guard — allow safe re-sourcing (composition root pattern)
@@ -231,7 +231,11 @@ ICON_AI="🤖"
 # -----------------------------------------------------------------------------
 
 cleanup_the_mess() {
+  # Remove 'AUTH_TAG' from environment
   unset AUTH_TAG
+
+  # Restore Segfault experience on exit
+  unset NOCOLOR
 
   # Remove temporary files
   rm -f "$TEMP_MEMORY_SYSTEM" \
@@ -5148,6 +5152,20 @@ init_core() {
 
 # Export project root
 export AIDE_ROOT
+
+# Resolve Segfault platform specific issue (took more than 8h to find out and solve)
+# Thanks Skyper for the indirect challenge to solve xD
+#
+# See: https://thc.org/segfault for more details.
+#
+# Cause: on segfault, 'curl' is replaced by the '_curlhl()' alias that redirects
+#        'curl' output to '&3' when 'NOCOLOR' is not defined. This breaks the
+#        code in 'plugins/jarnet/jarnet.sh' when 'curl' is called.
+#
+# Solution: simply export 'NOCOLOR=1' at init and remove it on exit to preserve
+#           the segfault experience created by Skyper and the THC group members
+#           who have contributed to the segfault project and worked hard on it.
+export NOCOLOR=1
 
 # Check required dependencies
 check_deps

@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.3.2
+# Version: 1.3.3
 #
 # Contract: jarnet.md 1.3; wire envelope v:1
 # Conformance oracle: tests/jarnet-selftest.sh
@@ -552,7 +552,8 @@ jarn_ping() {  # <peer|onion> [timeout_s=45]
   (( tmo > 120 )) && tmo=120
   url="http://${addr}.onion/ping"
   t0=$(date +%s)
-  out=$(curl -sS --max-time "$tmo" -w '\n%{http_code}' --proxy "socks5h://${SOCKS}" "$url" 2>&1) || rc=$?
+  # don't merge stderr to stdout as it interfere with the debug mode...
+  out=$(curl -sS --max-time "$tmo" -w '\n%{http_code}' --proxy "socks5h://${SOCKS}" "$url") || rc=$?
   t1=$(date +%s); dur=$((t1-t0))
   http=$(printf '%s' "${out##*$'\n'}" | tr -dc '0-9')
   resp=$(printf '%s' "${out%$'\n'*}" | head -c 2000)
@@ -1536,7 +1537,7 @@ jarn_state() {
   curl -s --max-time 2 "http://127.0.0.1:${LPORT}/ping" 2>/dev/null | grep -q '"who"' && e=true
   if [[ $ctrl != true ]]; then printf 'CONTROL_ABSENT'
   elif [[ -z $onion ]]; then printf 'NO_ADDRESS'
-  elif [[ $e != true ]]; then printf 'ADDRESSED_NOT_LISTENING'
+  elif [[ $e != true ]]; then printf 'ADDRESS_NOT_LISTENING'
   else printf 'LISTENING'; fi
 }
 

@@ -4,8 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Bash Shell](https://img.shields.io/badge/Shell-Bash-4EAA25.svg?logo=gnu-bash&logoColor=white)](https://www.gnu.org/software/bash/)
-[![Backends](https://img.shields.io/badge/Backends-Ollama%20%7C%20llama.cpp%20%7C%2017%20cloud%20providers-orange.svg)]()
-[![Status](https://img.shields.io/badge/Status-Stable--v1.11.3-blue.svg)]()
+[![Backends](https://img.shields.io/badge/Backends-Ollama%20%7C%20llama.cpp%20%7C%2020%20cloud%20providers-orange.svg)]()
+[![Status](https://img.shields.io/badge/Status-Stable--v1.12.0-blue.svg)]()
 
 </div>
 
@@ -222,11 +222,14 @@ Plugins add capabilities on top: see [`plugins/README.md`](plugins/README.md).
 | DeepSeek | OpenAI Chat Completions |
 | Groq | OpenAI Chat Completions |
 | Hugging Face | OpenAI Chat Completions |
+| Infomaniak | OpenAI Chat Completions |
 | Liquid AI | OpenAI Chat Completions |
 | Mammouth AI | OpenAI Chat Completions |
+| Mistral AI | OpenAI Chat Completions |
 | Moonshot AI (Kimi) | OpenAI Chat Completions |
 | OpenAI | OpenAI Responses |
 | OpenRouter (free and paid) | OpenAI Chat Completions |
+| Proton | OpenAI Chat Completions |
 | Venice AI | OpenAI Chat Completions |
 | Vercel AI Gateway (free and paid) | OpenAI Chat Completions |
 | X.AI (Grok API) | OpenAI Responses |
@@ -246,10 +249,19 @@ AI_NAME="Lex Luthor"    # Or whatever else you want :P
 
 # A 32 GB machine can run bigger local models
 MAX_CONTEXT=32768
+
+# Use 8B models instead of 1.2B (more RAM → bigger models)
 OLLAMA_CHAT="hf.co/LiquidAI/LFM2.5-8B-A1B-GGUF"
 LLAMACPP_CHAT="LiquidAI/LFM2.5-8B-A1B-GGUF"
+
+# Or go all-in with a 30B model
+# OLLAMA_CHAT="hf.co/bartowski/Qwen2.5-32B-Instruct-GGUF"
+
+# Swap coder for a stronger one
 OLLAMA_CODER="hf.co/bartowski/Qwen3-Coder-30B-A3B-Instruct-GGUF"
 LLAMACPP_CODER="bartowski/Qwen3-Coder-30B-A3B-Instruct-GGUF"
+
+# Keep quantization reasonable
 QUANTIZATION="q6_k"
 ```
 

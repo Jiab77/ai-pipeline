@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.5
+# Version: 0.1.6
 # ==============================================================================
 
 # Options
@@ -1006,6 +1006,10 @@ init_desktop_browser() {
 
   is_termux && args+=("--no-sandbox" "--disable-setuid-sandbox" "--disable-gpu" "--disable-dev-shm-usage")
   [[ $HEADLESS == "true" ]] && args+=("--headless=new")
+
+  # Apply SOCKS5 proxy (defaults to Tor on 127.0.0.1:9350 if enabled and empty proxy parameter is passed)
+  [[ $NO_TOR == "false" && -z $PROXY ]] && PROXY="$TOR_PROXY"
+  [[ $PROXY == "null" || $PROXY == "false" ]] && PROXY=""
 
   if [[ -n $PROXY ]]; then
     args+=("--proxy-server=$PROXY")

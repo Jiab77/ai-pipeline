@@ -95,16 +95,15 @@ set -u
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
 AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+JARNET_ROOT="${JARNET_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
+LIB_DIR="${AIDE_LIB_DIR:-${AIDE_ROOT}/lib}"
 
 # Internals
-JARNET_ROOT="${JARNET_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 JARNET_DIR="${JARNET_DIR:-${JARNET_ROOT}/data/jarnet}"
 JARNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JARNET_SCRIPT_FILE="${BASH_SOURCE[0]##*/}"
-CONFIG_DIR="${JARNET_ROOT}/config"
 TOR_CONFIG="${CONFIG_DIR}/torrc"
-LIB_DIR="${AIDE_LIB_DIR:-${JARNET_ROOT}/lib}"
 LIB_DEPS=("base64" "timeout" "sha256")
 export JARNET_ROOT JARNET_DIR          # inherited by socat EXEC children
 

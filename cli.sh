@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.8.8
+# Version: 1.9.0
 # ==============================================================================
 
 # Options
@@ -122,6 +122,11 @@ run_chat() {
   # Custom user prompt
   local custom_prompt ; custom_prompt="$(printf '\n\001%s\002%sUser\001%s\002 \001%s\002❯\001%s\002 ' "${CLR_B_GREEN}" "${ICON_USER}" "${ANSI_RESET}" "${CLR_B_BLACK}" "${ANSI_RESET}")"
 
+  # Tor status bar — pure Bash, silent degrade (no Tor, no bar)
+  if [[ $STATUS_BAR == "on" || $STATUS_BAR == "ON" ]]; then
+    statusbar_enable
+  fi
+
   # Magic loop :P
   while true; do
     # Handle user message and keys with the custom prompt
@@ -161,6 +166,8 @@ ${CLR_B_CYAN}✨ Available Commands ✨${ANSI_RESET}
   ${CLR_B_GREEN}/effort [level]${ANSI_RESET}                • Change / set active model reasoning effort (none, minimal, low, medium, high, xhigh, max) -- default: $REASONING_EFFORT
   ${CLR_B_GREEN}/memory [type]${ANSI_RESET}                 • Change / set active memory structure (full, index) -- default: $MEMORY_STRUCTURE_TYPE
   ${CLR_B_GREEN}/detect [mode]${ANSI_RESET}                 • Change / set visual feedback auto-detection (images, videos, all, off) -- default: $DETECT_MODE
+  ${CLR_B_GREEN}/status [value]${ANSI_RESET}                • Change / set status bar display (on, off) -- default: $STATUS_BAR
+  ${CLR_B_GREEN}/ip [action]${ANSI_RESET}                   • Control Tor exit IP address (real, current, new)
   ${CLR_B_GREEN}/jarnet [action]${ANSI_RESET}               • Control JarNet service (who, status, doctor, up, down)
   ${CLR_B_GREEN}/balance${ANSI_RESET}                       • Show available credits for all or active provider
   ${CLR_B_GREEN}/models${ANSI_RESET}                        • Show available models in active provider
@@ -436,6 +443,28 @@ EOF
           *) log_warn "Unknown detection mode '${detect_value}' — supported: images, videos, all, off" ;;
         esac
       ;;
+      "/status")
+        log_step "Tor status bar: ${CLR_B_YELLOW}${STATUS_BAR}${ANSI_RESET}"
+        log_info "Change status bar display with ${CLR_B_YELLOW}/status <on|off>${ANSI_RESET}"
+      ;;
+      "/status "*)
+        local status_value="${USER_MSG#"/status "}"
+        case $status_value in
+          on)
+            unset STATUS_BAR ; STATUS_BAR="$status_value"
+            log_step "New status bar setting defined: ${CLR_B_YELLOW}${STATUS_BAR}${ANSI_RESET}"
+            set_state   # Update new state
+            statusbar_enable
+          ;;
+          off)
+            unset STATUS_BAR ; STATUS_BAR="$status_value"
+            log_step "New status bar setting defined: ${CLR_B_YELLOW}${STATUS_BAR}${ANSI_RESET}"
+            set_state   # Update new state
+            statusbar_stop
+          ;;
+          *) log_warn "Unknown status bar argument '${status_value}' — supported: on, off" ;;
+        esac
+      ;;
       "/replay")
         if [[ -z $LAST_USER_MSG ]]; then
           log_warn "No previous message to replay!"
@@ -443,6 +472,25 @@ EOF
           log_step "Replaying last message: ${CLR_B_YELLOW}${LAST_USER_MSG}${ANSI_RESET}"
           send_message "$LAST_USER_MSG"
         fi
+      ;;
+      "/ip")
+        log_info "Supported actions: ${CLR_B_YELLOW}real${CLR_B_WHITE}, ${CLR_B_YELLOW}current${CLR_B_WHITE}, ${CLR_B_YELLOW}new${ANSI_RESET}"
+        log_info "Control Tor exit IP address with ${CLR_B_YELLOW}/ip <action>${ANSI_RESET}"
+      ;;
+      "/ip "*)
+        local action_value="${USER_MSG#"/ip "}"
+        case $action_value in
+          real)
+            log_step "Real exit IP address: ${CLR_B_YELLOW}$(get_real_exit_ip)${ANSI_RESET}"
+          ;;
+          current)
+            log_step "Tor exit IP address: ${CLR_B_YELLOW}$(get_tor_exit_ip)${ANSI_RESET}"
+          ;;
+          new)
+            log_step "New Tor exit IP address: ${CLR_B_YELLOW}$(get_new_exit_ip)${ANSI_RESET}"
+          ;;
+          *) log_warn "Unsupported action given: $action_value" ;;
+        esac
       ;;
       "/jarnet")
         if [[ $START_JARNET == true ]]; then

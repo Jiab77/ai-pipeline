@@ -12,9 +12,11 @@ The architecture separates execution from declarative contracts: schemas reside 
 AI Pipeline (Repository Root)
 ├── tools.sh                # 🐚 Master Tool Dispatcher (Bash - Root level)
 │
-└── tools/                  # 🛠️ Auxiliary Tools, Binaries & Schemas
-    ├── tools.json          # Master Tool Schemas (31 tools - Cloud/Advanced backends)
-    ├── tools-light.json    # Streamlined Tool Schemas (28 tools - Frugal/Local SLMs)
+└── config/                 # 🛠️ Auxiliary Tools Schemas
+│   ├── tools.json          # Master Tool Schemas (40 tools - Cloud/Advanced backends)
+│   ├── tools-light.json    # Streamlined Tool Schemas (37 tools - Frugal/Local SLMs)
+│
+└── tools/                  # 🛠️ Auxiliary Tools Binaries
     ├── web-fetch.sh        # Fast, headless static scraper & Markdown extractor via Tor
     ├── web-browse.sh       # Stateless Chrome DevTools Protocol (CDP) WebSocket browser automation
     ├── showcast.sh         # Terminal cast and visualization helper
@@ -57,7 +59,7 @@ A fast, headless browser controller operating via Chrome DevTools Protocol (CDP)
 
 Tool definitions act as the single source of truth for the agent's capability surface:
 
-1. **`tools.json` (Master Suite — 31 tools)**:
+1. **`tools.json` (Master Suite — 40 tools)**:
    * **Filesystem & Discovery (5)** : `read_file`, `write_file`, `edit_file`, `file_glob_search`, `grep_search`.
    * **Web & Search (3)** : `web_search`, `web_fetch`, `web_browse`.
    * **Multimodal Media (6)** : `create_image`, `edit_image`, `read_image`, `create_video`, `read_video`, `create_avatar`.
@@ -65,7 +67,7 @@ Tool definitions act as the single source of truth for the agent's capability su
    * **System & Discovery (4)** : `exec_command`, `get_datetime`, `get_state`, `get_providers`, `get_models`.
    * **JARNET P2P Networking (9)** : `jarnet_who`, `jarnet_status`, `jarnet_up`, `jarnet_down`, `jarnet_check`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_peer_add`.
 
-2. **`tools-light.json` (Frugal Suite — 28 tools)**:
+2. **`tools-light.json` (Frugal Suite — 37 tools)**:
    * Optimized for Small Language Models (SLMs) and constrained context windows.
    * Excludes raw shell execution parameters to keep prompts compact and minimize prompt hallucination on smaller parameter sizes.
 

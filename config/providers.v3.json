@@ -29,9 +29,7 @@
       "stt": {
         "protocol": "local-stt",
         "default": "whisper.cpp",
-        "models": [
-          "whisper.cpp"
-        ]
+        "models": ["whisper.cpp"]
       }
     }
   },
@@ -105,12 +103,8 @@
         "protocol": "openai-images",
         "endpoint": "https://api.cyberneurova.ai/v1/images/generations",
         "default": "artemis-img",
-        "models": [
-          "artemis-img"
-        ],
-        "options": [
-          "size"
-        ]
+        "models": ["artemis-img"],
+        "options": ["size"]
       }
     },
     "video": {
@@ -120,9 +114,7 @@
         "status": "https://api.cyberneurova.ai/v1/videos/status",
         "download": "https://api.cyberneurova.ai/v1/videos",
         "default": "artemis-vid",
-        "models": [
-          "artemis-vid"
-        ]
+        "models": ["artemis-vid"]
       }
     }
   },
@@ -196,9 +188,7 @@
           "filters": [
             {
               "field": "output_modalities",
-              "values": [
-                "speech"
-              ]
+              "values": ["speech"]
             }
           ]
         },
@@ -208,9 +198,7 @@
           "female": "autumn",
           "neutral": "austin"
         },
-        "formats": [
-          "wav"
-        ],
+        "formats": ["wav"],
         "limits": {
           "max_text": 200
         },
@@ -223,9 +211,7 @@
           "filters": [
             {
               "field": "output_modalities",
-              "values": [
-                "transcription"
-              ]
+              "values": ["transcription"]
             }
           ]
         },
@@ -279,9 +265,7 @@
           "filters": [
             {
               "field": "pipeline_tag",
-              "values": [
-                "text-to-image"
-              ]
+              "values": ["text-to-image"]
             }
           ]
         }
@@ -298,9 +282,7 @@
           "filters": [
             {
               "field": "pipeline_tag",
-              "values": [
-                "automatic-speech-recognition"
-              ]
+              "values": ["automatic-speech-recognition"]
             }
           ]
         }
@@ -312,18 +294,14 @@
         "endpoint": "https://router.huggingface.co/fal-ai",
         "mapping": "https://huggingface.co/api/models",
         "default": "Wan-AI/Wan2.2-TI2V-5B",
-        "models": [
-          "Wan-AI/Wan2.2-TI2V-5B"
-        ]
+        "models": ["Wan-AI/Wan2.2-TI2V-5B"]
       },
       "i2v": {
         "protocol": "fal-queue",
         "endpoint": "https://router.huggingface.co/fal-ai",
         "mapping": "https://huggingface.co/api/models",
         "default": "Wan-AI/Wan2.2-I2V-A14B",
-        "models": [
-          "Wan-AI/Wan2.2-I2V-A14B"
-        ]
+        "models": ["Wan-AI/Wan2.2-I2V-A14B"]
       }
     }
   },
@@ -373,12 +351,8 @@
         "protocol": "openai-images",
         "endpoint": "https://api.infomaniak.com/1/ai/product_id/openai/images/generations",
         "default": "flux",
-        "models": [
-          "flux"
-        ],
-        "options": [
-          "size"
-        ],
+        "models": ["flux"],
+        "options": ["size"],
         "params": {
           "response_format": "b64_json"
         }
@@ -390,9 +364,7 @@
         "endpoint": "https://api.infomaniak.com/1/ai/product_id/openai/audio/transcriptions",
         "results": "https://api.infomaniak.com/1/ai/product_id/results",
         "default": "whisper",
-        "models": [
-          "whisper"
-        ],
+        "models": ["whisper"],
         "limits": {
           "max_upload": 26214400
         },
@@ -565,11 +537,62 @@
         "endpoint": "https://api.mammouth.ai/v1/images/edits",
         "default": "gpt-image-2",
         "image_field": "image",
-        "options": [
-          "size"
-        ],
+        "options": ["size"],
         "docs": "https://info.mammouth.ai/docs/release-notes/",
         "note": "OpenAI multipart shape validated with a real edit on 2026-12-05 (gpt-image-2). The catalogue has other i2i models: add them to 'models' once known."
+      }
+    }
+  },
+  "mistral": {
+    "name": "Mistral AI",
+    "status": "disabled",
+    "auth": true,
+    "tor": true,
+    "protocol": "openai-chat",
+    "api": "https://docs.mistral.ai/api",
+    "url": "https://api.mistral.ai/v1/chat/completions",
+    "models": "https://api.mistral.ai/v1/models",
+    "voices": "https://api.mistral.ai/v1/audio/voices",
+    "keys": "https://console.mistral.ai/api-keys",
+    "docs": {
+      "base": "https://docs.mistral.ai",
+      "intro": "/inference/quickstarts/send-your-first-request",
+      "models": "/models",
+      "files": "https://docs.mistral.ai/api/endpoint/files",
+      "voice": [
+        "https://docs.mistral.ai/api/endpoint/audio/transcriptions",
+        "https://docs.mistral.ai/api/endpoint/audio/speech",
+        "https://docs.mistral.ai/api/endpoint/audio/voices"
+      ],
+      "chat": "/inference/conversations/chat-completion",
+      "vision": "/inference/conversations/vision"
+    },
+    "default": {
+      "memory": "index",
+      "model": "mistral-large-4",
+      "vision": true,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": true,
+      "speech": true,
+      "zdr": false
+    },
+    "voice": {
+      "tts": {
+        "endpoint": "https://api.mistral.ai/v1/audio/speech",
+        "default": "voxtral-mini-tts-latest",
+        "models": ["voxtral-mini-tts-latest"],
+        "voices": {
+          "male": "voice_3150",
+          "female": "voice_447",
+          "neutral": "voice_3149"
+        }
+      },
+      "stt": {
+        "endpoint": "https://api.mistral.ai/v1/audio/transcriptions",
+        "default": "voxtral-mini-transcribe-latest",
+        "models": ["voxtral-mini-transcribe-latest"]
       }
     }
   },
@@ -749,9 +772,7 @@
         "catalogue": {
           "url": "https://openrouter.ai/api/v1/images/models"
         },
-        "options": [
-          "ratio"
-        ],
+        "options": ["ratio"],
         "ratios": [
           "1:1",
           "1:2",
@@ -792,15 +813,11 @@
           "filters": [
             {
               "field": "input_modalities.type",
-              "values": [
-                "image"
-              ]
+              "values": ["image"]
             }
           ]
         },
-        "options": [
-          "ratio"
-        ],
+        "options": ["ratio"],
         "ratios": [
           "1:1",
           "1:2",
@@ -854,9 +871,7 @@
           "filters": [
             {
               "field": "input_modalities.type",
-              "values": [
-                "image"
-              ]
+              "values": ["image"]
             }
           ]
         },
@@ -931,6 +946,26 @@
       "zdr": false
     }
   },
+  "proton": {
+    "name": "Proton Lumo",
+    "status": "disabled",
+    "auth": false,
+    "tor": true,
+    "protocol": "openai-chat",
+    "url": "https://lumo.proton.me/api/ai/v1/chat/completions",
+    "models": "https://lumo.proton.me/api/ai/v1/models",
+    "default": {
+      "memory": "index",
+      "model": "lumo-max",
+      "vision": false,
+      "image": false,
+      "edit": false,
+      "video": false,
+      "voice": false,
+      "speech": false,
+      "zdr": true
+    }
+  },
   "venice": {
     "name": "Venice AI",
     "status": "stable",
@@ -981,9 +1016,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "image"
-              ]
+              "values": ["image"]
             }
           ]
         },
@@ -1009,15 +1042,11 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "inpaint"
-              ]
+              "values": ["inpaint"]
             }
           ]
         },
-        "options": [
-          "ratio"
-        ],
+        "options": ["ratio"],
         "limits": {
           "max_upload": 25000000
         },
@@ -1034,9 +1063,7 @@
           "filters": [
             {
               "field": "model_spec.constraints.model_type",
-              "values": [
-                "text-to-video"
-              ]
+              "values": ["text-to-video"]
             }
           ]
         },
@@ -1051,9 +1078,7 @@
           "filters": [
             {
               "field": "model_spec.constraints.model_type",
-              "values": [
-                "image-to-video"
-              ]
+              "values": ["image-to-video"]
             }
           ]
         },
@@ -1069,9 +1094,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "tts"
-              ]
+              "values": ["tts"]
             }
           ]
         },
@@ -1101,9 +1124,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "asr"
-              ]
+              "values": ["asr"]
             }
           ]
         },
@@ -1161,9 +1182,7 @@
           "filters": [
             {
               "field": "tags",
-              "values": [
-                "image-generation"
-              ]
+              "values": ["image-generation"]
             }
           ]
         },
@@ -1198,15 +1217,11 @@
           "filters": [
             {
               "field": "tags",
-              "values": [
-                "image-generation"
-              ]
+              "values": ["image-generation"]
             },
             {
               "field": "type",
-              "values": [
-                "image"
-              ]
+              "values": ["image"]
             }
           ]
         },
@@ -1234,15 +1249,11 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "video"
-              ]
+              "values": ["video"]
             },
             {
               "field": "video_capabilities.supported_operations",
-              "values": [
-                "text-to-video"
-              ]
+              "values": ["text-to-video"]
             }
           ]
         },
@@ -1261,15 +1272,11 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "video"
-              ]
+              "values": ["video"]
             },
             {
               "field": "video_capabilities.supported_operations",
-              "values": [
-                "image-to-video"
-              ]
+              "values": ["image-to-video"]
             }
           ]
         },
@@ -1290,9 +1297,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "speech"
-              ]
+              "values": ["speech"]
             }
           ]
         },
@@ -1310,9 +1315,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "transcription"
-              ]
+              "values": ["transcription"]
             }
           ]
         },
@@ -1371,9 +1374,7 @@
           "filters": [
             {
               "field": "tags",
-              "values": [
-                "image-generation"
-              ]
+              "values": ["image-generation"]
             }
           ]
         },
@@ -1408,15 +1409,11 @@
           "filters": [
             {
               "field": "tags",
-              "values": [
-                "image-generation"
-              ]
+              "values": ["image-generation"]
             },
             {
               "field": "type",
-              "values": [
-                "image"
-              ]
+              "values": ["image"]
             }
           ]
         },
@@ -1443,9 +1440,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "speech"
-              ]
+              "values": ["speech"]
             }
           ]
         },
@@ -1463,9 +1458,7 @@
           "filters": [
             {
               "field": "type",
-              "values": [
-                "transcription"
-              ]
+              "values": ["transcription"]
             }
           ]
         },
@@ -1537,12 +1530,8 @@
         "protocol": "openai-images",
         "endpoint": "https://api.x.ai/v1/images/generations",
         "default": "grok-imagine-image-2.0",
-        "models": [
-          "grok-imagine-image-2.0"
-        ],
-        "options": [
-          "ratio"
-        ],
+        "models": ["grok-imagine-image-2.0"],
+        "options": ["ratio"],
         "ratios": [
           "1:1",
           "3:4",
@@ -1570,12 +1559,8 @@
         "protocol": "json-images-edit",
         "endpoint": "https://api.x.ai/v1/images/edits",
         "default": "grok-imagine-image-2.0",
-        "models": [
-          "grok-imagine-image-2.0"
-        ],
-        "options": [
-          "ratio"
-        ],
+        "models": ["grok-imagine-image-2.0"],
+        "options": ["ratio"],
         "ratios": [
           "1:1",
           "3:4",
@@ -1609,9 +1594,7 @@
         "endpoint": "https://api.x.ai/v1/videos/generations",
         "status": "https://api.x.ai/v1/videos",
         "default": "grok-imagine-video-1.5",
-        "models": [
-          "grok-imagine-video-1.5"
-        ],
+        "models": ["grok-imagine-video-1.5"],
         "durations": [
           1,
           2,
@@ -1652,9 +1635,7 @@
         "endpoint": "https://api.x.ai/v1/videos/generations",
         "status": "https://api.x.ai/v1/videos",
         "default": "grok-imagine-video-1.5",
-        "models": [
-          "grok-imagine-video-1.5"
-        ],
+        "models": ["grok-imagine-video-1.5"],
         "durations": [
           1,
           2,
@@ -1705,9 +1686,7 @@
         "protocol": "xai-stt",
         "endpoint": "https://api.x.ai/v1/stt",
         "default": "grok-voice-transcribe-2.0",
-        "models": [
-          "grok-voice-transcribe-2.0"
-        ],
+        "models": ["grok-voice-transcribe-2.0"],
         "limits": {
           "max_upload": 524288000
         },
@@ -1780,12 +1759,8 @@
         "protocol": "openai-images",
         "endpoint": "https://api.z.ai/api/paas/v4/images/generations",
         "default": "glm-image",
-        "models": [
-          "glm-image"
-        ],
-        "options": [
-          "size"
-        ]
+        "models": ["glm-image"],
+        "options": ["size"]
       }
     },
     "video": {
@@ -1794,9 +1769,7 @@
         "endpoint": "https://api.z.ai/api/paas/v4/videos/generations",
         "status": "https://api.z.ai/api/paas/v4/async-result",
         "default": "cogvideox-3",
-        "models": [
-          "cogvideox-3"
-        ],
+        "models": ["cogvideox-3"],
         "durations": [
           5,
           10
@@ -1823,9 +1796,7 @@
         "endpoint": "https://api.z.ai/api/paas/v4/videos/generations",
         "status": "https://api.z.ai/api/paas/v4/async-result",
         "default": "cogvideox-3",
-        "models": [
-          "cogvideox-3"
-        ],
+        "models": ["cogvideox-3"],
         "durations": [
           5,
           10
@@ -1854,9 +1825,7 @@
         "protocol": "openai-transcription",
         "endpoint": "https://api.z.ai/api/paas/v4/audio/transcriptions",
         "default": "glm-asr-2512",
-        "models": [
-          "glm-asr-2512"
-        ],
+        "models": ["glm-asr-2512"],
         "limits": {
           "max_upload": 26214400
         }

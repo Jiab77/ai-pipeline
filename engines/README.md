@@ -25,8 +25,8 @@ The pipeline defaults to modern **v2 engines** via `ENGINE_VERSION="${ENGINE_VER
 From the repository root:
 
 ```bash
-./engines/image.v2.sh --help
-./engines/video.v2.sh --help
-./engines/voice.v2.sh --help
-./engines/speech.v2.sh --help
+./image.v2.sh --help
+./video.v2.sh --help
+./voice.v2.sh --help
+./speech.v2.sh --help
 ```

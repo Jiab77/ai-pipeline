@@ -6,11 +6,12 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.0.3
+# Version: 0.0.4
 # ==============================================================================
 
 set -euo pipefail
 
+CORE_FILE="core.sh"
 DIST_FILE="dist/aide.run"
 SUMS_FILE="dist/SHA256SUMS"
 
@@ -30,7 +31,7 @@ command -v gh  >/dev/null 2>&1 || { echo -e "\nERROR: gh not found\n" >&2; exit 
 [[ -z "$(git status --porcelain 2>/dev/null)" ]] || echo "WARN: working tree is dirty"
 
 # Tag source: $1 argument, fallback to core.sh header version
-TAG="${1:-v$(grep -m1 '# Version' core.sh | awk '{print $3}')}"
+TAG="${1:-v$(grep -m1 '# Version' "$CORE_FILE" | awk '{print $3}')}"
 if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$ ]]; then
   echo -e "\nERROR: invalid tag '$TAG' (expected vX.Y.Z or vX.Y.Z+suffix)\n" >&2
   exit 1

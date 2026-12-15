@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.9.2
+# Version: 0.10.0
 # ==============================================================================
 # ------------------------------------------------------------------------------
 # AUDIT CHANGELOG:
@@ -638,7 +638,7 @@ web_search() {
   fi
 
   # Run search query
-  html_data=$(curl "${curl_opts[@]}" "${search_url}/html?q=${encoded_query}")
+  html_data=$(curl_wrapper "${curl_opts[@]}" "${search_url}/html?q=${encoded_query}")
   [[ -z $html_data ]] && die "Could not retrieve search data from DuckDuckGo."
 
   # Align-extract data streams
@@ -1315,6 +1315,10 @@ jarnet_wait() {
   exit "$rc"
 }
 
+# ==============================================================================
+# Desktop Control Tools
+# ==============================================================================
+
 # 33. Manage desktop control service
 manage_desktop() {
   case $1 in
@@ -1397,6 +1401,36 @@ handle_desktop_actions() {
   if [[ $capture_after == true ]]; then
     handle_desktop_capture || die "Desktop: actions completed, but the final capture failed. Do not replay the actions automatically."
   fi
+}
+
+# ==============================================================================
+# Tor ControlPort Tools
+# ==============================================================================
+
+# 36. Get current Tor exit address
+get_current_address() {
+  # Load main core
+  load_core
+
+  local current_ip ; current_ip=$(get_tor_exit_ip)
+  if [[ -n $current_ip ]]; then
+    printf 'Your current Tor exit address is: %s\n' "$current_ip"
+  else
+    die "Could not retrieve current Tor exit address."
+  fi
+}
+
+# 37. Get a new Tor exit address (SIGNAL NEWNYM via ControlPort)
+get_new_address() {
+  # Load main core
+  load_core
+
+  local old_ip ; old_ip=$(get_tor_exit_ip)
+  local new_ip ; new_ip=$(get_new_exit_ip)
+
+  printf 'Tor exit address rotated (SIGNAL NEWNYM: 250 OK)\n'
+  printf 'Before: %s\nAfter:  %s\n' "${old_ip:-unknown}" "${new_ip:-unknown}"
+  printf 'Existing streams are unaffected; JarNet onion address unchanged.\n'
 }
 
 # Bootstrap

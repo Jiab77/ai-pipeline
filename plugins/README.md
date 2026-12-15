@@ -25,11 +25,11 @@ The agent takes screenshots of your desktop and moves the pointer, clicks, types
 Tools for the model: `desktop_start`, `desktop_status`, `desktop_actions`, `desktop_capture`, `desktop_stop`.
 
 ```bash
-./plugins/desktop/desktop.sh doctor     # Check dependencies and the portal, without opening a session
-./plugins/desktop/desktop.sh start      # Start a session (accept the portal dialog)
-./plugins/desktop/desktop.sh status     # Wait for "ready" before sending any input
-printf '%s\n' '{"op":"capture"}' | ./plugins/desktop/desktop.sh send
-./plugins/desktop/desktop.sh stop
+./desktop/desktop.sh doctor     # Check dependencies and the portal, without opening a session
+./desktop/desktop.sh start      # Start a session (accept the portal dialog)
+./desktop/desktop.sh status     # Wait for "ready" before sending any input
+printf '%s\n' '{"op":"capture"}' | ./desktop/desktop.sh send
+./desktop/desktop.sh stop
 ```
 
 Input goes wherever the focus or the pointer is, so check what is on screen before acting. Captures and logs stay in `data/desktop/`, private to your user. They can contain sensitive information, and there is no automatic cleanup yet.
@@ -54,14 +54,14 @@ Each agent is a node with its own Tor v3 onion address. Nodes exchange authentic
 - **Standalone**: it needs [`../lib/base64.sh`](../lib/base64.sh) and standard tools (`socat`, `tor`, `curl`), and can be copied elsewhere as long as those relative paths are kept.
 
 ```bash
-./plugins/jarnet/jarnet.sh --help                   # Full syntax and options
-./plugins/jarnet/jarnet.sh up                       # Start the listener and publish the hidden service
-./plugins/jarnet/jarnet.sh who                      # Onion address, callsign, counters
-./plugins/jarnet/jarnet.sh status                   # Technical state
-./plugins/jarnet/jarnet.sh ping <peer_alias_or_onion>
-./plugins/jarnet/jarnet.sh send <peer> "Hello from the other side"
-./plugins/jarnet/jarnet.sh check                    # Unread messages
-./plugins/jarnet/jarnet.sh down                     # Stop the listener and remove the hidden service
+./jarnet/jarnet.sh --help                   # Full syntax and options
+./jarnet/jarnet.sh up                       # Start the listener and publish the hidden service
+./jarnet/jarnet.sh who                      # Onion address, callsign, counters
+./jarnet/jarnet.sh status                   # Technical state
+./jarnet/jarnet.sh ping <peer_alias_or_onion>
+./jarnet/jarnet.sh send <peer> "Hello from the other side"
+./jarnet/jarnet.sh check                    # Unread messages
+./jarnet/jarnet.sh down                     # Stop the listener and remove the hidden service
 ```
 
 Runtime data and keys:

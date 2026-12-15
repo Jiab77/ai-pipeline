@@ -39,8 +39,8 @@ sudo pacman -S gjs gst-plugins-base gst-plugins-good gst-plugin-pipewire libxkbc
 Then run `desktop.sh doctor` to check that the elements and the portal are found.
 
 ```bash
-./plugins/desktop/desktop.sh doctor
-./plugins/desktop/desktop.sh selftest
+./desktop.sh doctor
+./desktop.sh selftest
 ```
 
 `doctor` checks the GStreamer elements and selected GJS introspection features, then reads the portal's RemoteDesktop and ScreenCast properties (versions, device and source types, cursor modes) without opening a dialog or a session. It fails when the backend lacks RemoteDesktop or ScreenCast, keyboard and pointer devices, or a monitor source. It does **not** prove that a portal session can be opened. `selftest` runs 31 validation cases (input requests and keyboard tables); it does **not** test the desktop. Both report `desktop_tested:false`.
@@ -60,8 +60,8 @@ The interactive test scripts live separately in the development prototype, not i
 Run the following from the project root:
 
 ```bash
-./plugins/desktop/desktop.sh start
-./plugins/desktop/desktop.sh status
+./desktop.sh start
+./desktop.sh status
 ```
 
 `start` checks dependencies, starts a worker and returns once its local socket responds. Its output can include the `doctor` JSON followed by the worker status; do not assume a single JSON object for this command. The initial status can be `starting` or already `ready`. When prompted, the user must explicitly approve the portal request. The worker reports `ready` only after obtaining a real frame; do not send input before then. Check `status` again if necessary.
@@ -71,7 +71,7 @@ A refused portal request or startup failure triggers worker cleanup; inspect `lo
 When finished:
 
 ```bash
-./plugins/desktop/desktop.sh stop
+./desktop.sh stop
 ```
 
 The response `{"ok":true,"stopping":true}` acknowledges the stop request; it is not by itself proof that the worker and portal session have finished closing. Check the lifecycle log and, when necessary, verify that the corresponding worker has exited and its socket is gone. The worker also attempts cleanup on portal revocation, SIGINT/SIGTERM, stream failure and its deadlines; these failure paths are not exhaustively tested.
@@ -112,12 +112,12 @@ For `start`, `status`, `send`, `stop` and `logs`, the shell checks the private r
 Example requests, **only after the session is ready and the correct target is visible**:
 
 ```bash
-printf '%s\n' '{"op":"capture"}' | ./plugins/desktop/desktop.sh send
-printf '%s\n' '{"op":"move","x":400,"y":300}' | ./plugins/desktop/desktop.sh send
-printf '%s\n' '{"op":"click"}' | ./plugins/desktop/desktop.sh send
-printf '%s\n' '{"op":"chord","keys":[65507,110]}' | ./plugins/desktop/desktop.sh send
-printf '%s\n' '{"op":"text","text":"Test"}' | ./plugins/desktop/desktop.sh send
-printf '%s\n' '{"op":"stroke","points":[[400,300],[430,330],[460,300]]}' | ./plugins/desktop/desktop.sh send
+printf '%s\n' '{"op":"capture"}' | ./desktop.sh send
+printf '%s\n' '{"op":"move","x":400,"y":300}' | ./desktop.sh send
+printf '%s\n' '{"op":"click"}' | ./desktop.sh send
+printf '%s\n' '{"op":"chord","keys":[65507,110]}' | ./desktop.sh send
+printf '%s\n' '{"op":"text","text":"Test"}' | ./desktop.sh send
+printf '%s\n' '{"op":"stroke","points":[[400,300],[430,330],[460,300]]}' | ./desktop.sh send
 ```
 
 For pointer actions, coordinates belong to the selected stream's **logical** coordinate space, not necessarily to screenshot pixels. `status` exposes `logical_size` and `frame_size`; they matched in the tested GNOME session, but scaling and multi-monitor handling remain unvalidated. `logical_source` tells where the logical size came from: the stream's `logical_size`, else its `size`, else `frame` (the first frame's pixel size, which is wrong under fractional scaling). `cursor_visible` is false when the backend offers no embedded cursor. Do not reuse example coordinates without checking the actual screen.

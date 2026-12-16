@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 0.1.0
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -31,16 +31,14 @@ JARNET_SH_LOADED=1
 # -----------------------------------------------------------------------------
 
 jarnet_start() {
-  local jarnet_bin="$NET_HANDLER"
-
   # Check / Start JarNet transport stack
-  if [[ -x "$jarnet_bin" ]]; then
+  if [[ -x "$NET_HANDLER" ]]; then
     log_info "Checking JarNet service..."
     # 'up' makes sure that hidden service Tor and local listener are active
-    "$jarnet_bin" up &>/dev/null
+    "$NET_HANDLER" up &>/dev/null
 
     # Get hidden service address and onboarding token
-    local who_json ; who_json=$("$jarnet_bin" who 2>/dev/null)
+    local who_json ; who_json=$("$NET_HANDLER" who 2>/dev/null)
     local my_addr ; my_addr=$(jq -r '.onion // empty' <<< "$who_json" 2>/dev/null)
     local my_onboarding ; my_onboarding=$(jq -r '.share // empty' <<< "$who_json" 2>/dev/null)
 
@@ -49,11 +47,11 @@ jarnet_start() {
       log_success "JarNet online: ${CLR_B_YELLOW}${my_addr}.onion${ANSI_RESET}"
       log_info "Onboarding token: ${ANSI_BOLD}${CLR_B_WHITE}${my_onboarding}${ANSI_RESET} (copy/paste to peer)"
     else
-      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/jarnet/${jarnet_bin##*/} doctor' to find out why."
+      log_warn "JarNet offline: Please run './${PLUG_DIR##*/}/jarnet/${NET_HANDLER##*/} doctor' to find out why."
       return 1
     fi
   else
-    log_warn "Plugin JarNet not found (${jarnet_bin}), P2P listening disabled."
+    log_warn "Plugin JarNet not found (${NET_HANDLER}), P2P listening disabled."
     return 1
   fi
 }

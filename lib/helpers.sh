@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 1.0.1
+# Collaborators: Jarvis / Claude
+# Version: 1.0.2
 #
 # Contract: LIB_DEPS
 #
@@ -47,9 +47,14 @@ to_upper() { tr '[:lower:]' '[:upper:]' <<< "$1"; }
 # Curl helper
 # -----------------------------------------------------------------------------
 
+# Single owner of the client identity: callers never pass -A. With
+# curl-impersonate, the impersonated browser sends its own User-Agent (matching
+# its TLS fingerprint); with plain curl, the pipeline's USER_AGENT is added.
 curl_wrapper() {
-  if [[ -n $(command -v curl-impersonate 2>/dev/null) ]]; then
+  if command -v curl-impersonate >/dev/null 2>&1; then
     curl-impersonate --compressed --impersonate "chrome150" "$@"
+  elif [[ -n ${USER_AGENT:-} ]]; then
+    curl -A "$USER_AGENT" "$@"
   else
     curl "$@"
   fi
@@ -67,14 +72,23 @@ get_infomaniak_product_id() {
 
   [[ -z $key ]] && error "Can't get product ID without Infomaniak API key."
 
+  # Session cache in a FILE: callers run in subshells ($(api_call ...), engines), so
+  # a variable cache was lost on every turn. Only inside the private temp dir
+  # (core.sh set_temp_dir): never a fixed name in a shared /tmp. Removed on exit.
+  local cache=""
+  [[ ${TMPDIR##*/} == "aide-${UID}" ]] && cache="${INFOMANIAK_PID_FILE:-${TMPDIR}/infomaniak.pid}"
+  if [[ -n $cache && -r $cache ]]; then
+    prod_id=$(<"$cache")
+    [[ -n $prod_id ]] && { printf '%s' "$prod_id"; return 0; }
+  fi
+
   # Add required arguments when TOR is enabled
   [[ $USE_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
-  # Make product id request
+  # Make product id request (with the key received, not always the chat provider's)
   payload=$(curl_wrapper "${curl_opts[@]}" "${url}" \
     -H "Content-Type: application/json" \
-    -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-    -A "$USER_AGENT" | jq -rc . 2>/dev/null
+    -H "Authorization: Bearer ${key}" | jq -rc . 2>/dev/null
   )
 
   # Check payload
@@ -89,6 +103,7 @@ get_infomaniak_product_id() {
   # Return product id
   prod_id=$(jq -rc .data[0].product_id <<<"$payload" 2>/dev/null)
   if [[ -n $prod_id && ! $prod_id == "null" ]]; then
+    [[ -n $cache ]] && printf '%s' "$prod_id" > "$cache"
     echo -n "$prod_id"
   else
     error "Invalid or empty Infomaniak product id returned."

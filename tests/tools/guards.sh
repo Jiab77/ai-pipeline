@@ -10,6 +10,8 @@
 #     including relative, traversal and symlink paths
 #   - write_file writes content verbatim (leading -n, backslashes)
 #   - the Anti-XPIA wrapper marks output as untrusted and never evaluates it
+#   - the pipeline logs and the action ledger stay append-only (write tools
+#     refused, exec_command tampering restored or reported)
 #
 # SAFETY: tools.sh compares targets with its own SCRIPT_DIR. It runs here from a
 # private COPY of the pipeline (real files, not symlinks: _realpath would
@@ -22,6 +24,9 @@
 # ==============================================================================
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The copy below is the whole pipeline: overrides from the caller (a private
+# root for other suites) would point tools.sh at folders this suite never built
+unset AIDE_DATA_DIR AIDE_KEYS_DIR AIDE_CONF_DIR
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/tools-guards.XXXXXX") || exit 2
 WORK=$(cd "$WORK" && pwd -P)
 trap 'rm -rf "$WORK"' EXIT INT TERM
@@ -107,6 +112,55 @@ if [[ $OUT == *"[EXTERNAL UNTRUSTED SOURCE:"* ]]; then pass "exec_command output
 if [[ ! -e ${WORK}/pwned && ! -e ${WORK}/pwned2 ]]; then pass "command substitutions in output are never evaluated"; else fail "output was EVALUATED"; fi
 run_tool exec_command '{"cmd":"exit 3"}'
 if [[ $RC -eq 3 ]]; then pass "the command status is preserved through the wrapper"; else fail "status (rc=$RC)"; fi
+
+section "Log protection (append-only traceability)"
+# The logs live in the working directory ($WORK here). run_tool appends the call
+# to tools.log BEFORE the command runs, so a kept history is a prefix of the log.
+LOG="${WORK}/tools.log"
+kept() { [[ $(cat "$LOG") == "$1"* ]]; }
+tampered() {
+  # tampered <label> <cmd> : the command alters a log, the history is restored
+  local snap ; snap=$(cat "$LOG")
+  run_tool exec_command "$(jq -n --arg c "$2" '{cmd:$c}')"
+  if [[ $RC -ne 0 && $OUT == *"Dear model, the pipeline logs"* ]] && kept "$snap" \
+     && grep -q 'LOG TAMPERING DETECTED' "$LOG"; then
+    pass "$1"
+  else
+    fail "$1 (rc=$RC: ${OUT: -160})"
+  fi
+}
+run_tool exec_command '{"cmd":"wc -l tools.log >/dev/null && echo read-ok"}'
+if [[ $RC -eq 0 && $OUT == *read-ok* && $OUT != *"Dear model"* ]]; then pass "exec_command: reading a log is allowed"; else fail "reading a log (rc=$RC: ${OUT: -120})"; fi
+run_tool exec_command '{"cmd":"echo appended >> tools.log"}'
+if [[ $RC -eq 0 && $OUT != *"Dear model"* ]]; then pass "exec_command: appending to a log is allowed"; else fail "appending (rc=$RC: ${OUT: -120})"; fi
+tampered "exec_command: deleted log is restored" "rm -f tools.log"
+tampered "exec_command: moved log is restored" "mv tools.log ${WORK}/out/stolen.log"
+tampered "exec_command: rewritten log (sed -i) is restored" "sed -i 1,5d tools.log"
+if compgen -G "${WORK}/tools.log.tampered.*" >/dev/null; then pass "the replacement is kept as evidence"; else fail "no tampered copy kept"; fi
+printf 'fetch history\n' > "${WORK}/web-fetch.log"
+run_tool exec_command '{"cmd":"rm -f web-fetch.log"}'
+if [[ $RC -ne 0 && $(cat "${WORK}/web-fetch.log" 2>/dev/null) == "fetch history" ]]; then pass "exec_command: web-fetch.log is guarded too"; else fail "web-fetch.log (rc=$RC)"; fi
+run_tool exec_command '{"cmd":"rm -f .tools.log.guard tools.log"}'
+if [[ $RC -ne 0 && $OUT == *"history lost"* ]]; then pass "exec_command: removing the guard too is reported"; else fail "guard removal (rc=$RC: ${OUT: -120})"; fi
+run_tool get_datetime '{}'   # recreates tools.log
+run_tool exec_command '{"cmd":": > tools.log"}'
+if [[ $RC -ne 0 && $OUT == *"truncated"* ]] && grep -q 'LOG TAMPERING DETECTED' "$LOG"; then pass "exec_command: truncation is reported and recorded"; else fail "truncation (rc=$RC: ${OUT: -120})"; fi
+if ! compgen -G "${WORK}/.*.guard" >/dev/null; then pass "no guard file is left behind"; else fail "guard files left: $(cd "$WORK" && echo .*.guard)"; fi
+refused "write_file: tools.log" write_file "{\"path\":\"${LOG}\",\"content\":\"clean history\"}"
+refused "edit_file: tools.log" edit_file "{\"path\":\"${LOG}\",\"changes\":[{\"mode\":\"replace\",\"line_start\":1,\"line_end\":1,\"content\":\"x\"}]}"
+# The action ledger lives in the data folder (the model's workspace): still a log
+mkdir -p "${APP}/data" && printf '{"type":"turn","time":"t"}\n' > "${APP}/data/ledger.jsonl"
+run_tool write_file "{\"path\":\"${APP}/data/ledger.jsonl\",\"content\":\"{}\"}"
+if [[ $RC -ne 0 && $OUT == *"pipeline logs"* ]]; then pass "write_file: the action ledger in the workspace"; else fail "ledger write (rc=$RC: ${OUT: -120})"; fi
+run_tool exec_command "{\"cmd\":\"rm -f ${APP}/data/ledger.jsonl\"}"
+if [[ $RC -ne 0 && $(cat "${APP}/data/ledger.jsonl" 2>/dev/null) == '{"type":"turn","time":"t"}' ]] \
+   && ! compgen -G "${APP}/data/.*.guard" >/dev/null; then
+  pass "exec_command: deleted ledger is restored, no guard left"
+else
+  fail "ledger guard (rc=$RC: ${OUT: -120})"
+fi
+OUT=$(cd "$WORK/out" && AIDE_ROOT="$APP" HOME="$WORK" bash "${APP}/tools.sh" write_file "{\"path\":\"${LOG}\",\"content\":\"x\"}" </dev/null 2>&1); RC=$?
+if [[ $RC -eq 0 ]]; then pass "write_file: another folder's tools.log is not a pipeline log"; else fail "log check is not tied to the working directory (rc=$RC)"; fi
 
 printf '\n-- %s passed, %s failed --\n' "$PASS" "$FAIL"
 (( FAIL == 0 ))

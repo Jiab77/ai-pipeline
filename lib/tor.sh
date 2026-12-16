@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -79,7 +79,7 @@ load_tor_config() {
   TOR_PROXY="socks5h://${TOR_HOST}:${TOR_PORT}"
   # TOR_PROXY_MOBILE="socks4a://${TOR_HOST}:${TOR_PORT}"
   # SOCKS_PROXY="socks5://${TOR_HOST}:${TOR_PORT}"
-  TOR_LOG="/tmp/tor.log"
+  TOR_LOG="${TMPDIR:-/tmp}/tor.log"
 }
 
 detect_tor() {

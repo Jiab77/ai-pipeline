@@ -1176,18 +1176,18 @@ main() {
   # ============================================================================
   # INITIALIZATION & BROWSER SPAWNING (hybrid routing)
   # ============================================================================
-  local ANDROID_MODE=false
+  local android_mode=false
   if is_termux && [[ $LOCAL_CHROME != "true" ]]; then
-    ANDROID_MODE=true
+    android_mode=true
   fi
-  [[ $ADB_MODE == "true" ]] && ANDROID_MODE=true
+  [[ $ADB_MODE == "true" ]] && android_mode=true
 
   if ! lock_acquire; then
     echo "{\"success\":false,\"error\":\"Browser session busy (lock: ${LOCK_DIR})\"}"
     exit 1
   fi
 
-  if [[ $ANDROID_MODE == true ]]; then
+  if [[ $android_mode == true ]]; then
     init_android_browser
   else
     init_desktop_browser

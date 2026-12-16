@@ -487,7 +487,13 @@ EOF
             log_step "Tor exit IP address: ${CLR_B_YELLOW}$(get_tor_exit_ip)${ANSI_RESET}"
           ;;
           new)
-            log_step "New Tor exit IP address: ${CLR_B_YELLOW}$(get_new_exit_ip)${ANSI_RESET}"
+            # get_new_exit_ip dies inside the subshell on failure: check its status
+            local new_ip
+            if new_ip=$(get_new_exit_ip); then
+              log_step "New Tor exit IP address: ${CLR_B_YELLOW}${new_ip:-unknown}${ANSI_RESET}"
+            else
+              log_warn "Tor exit address rotation failed."
+            fi
           ;;
           *) log_warn "Unsupported action given: $action_value" ;;
         esac

@@ -7,8 +7,8 @@
 # with an optional JavaScript browser fallback.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.4.7
+# Collaborators: Jarvis / Claude
+# Version: 0.4.8
 # ==============================================================================
 
 # Options
@@ -71,10 +71,13 @@ load_tor_config() {
   # TOR_LOG="/tmp/tor.log"
 }
 
-# Curl Wrapper
+# Curl Wrapper: single owner of the client identity, same rule as lib/helpers.sh
+# (curl-impersonate sends its own User-Agent, plain curl gets USER_AGENT)
 curl_wrapper() {
   if [[ -n $BIN_CURL_IMP ]]; then
     "$BIN_CURL_IMP" --compressed --impersonate "chrome150" "$@"
+  elif [[ -n ${USER_AGENT:-} ]]; then
+    "$BIN_CURL" -A "$USER_AGENT" "$@"
   else
     "$BIN_CURL" "$@"
   fi

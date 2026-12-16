@@ -157,8 +157,8 @@ has_provider_key() {
 # emulated arm64). Real keys keep PBKDF_ITERATIONS (keyring_kdf).
 # The result lives in the calling shell: probe from the parent, never inside $(...).
 probe_keyring_cipher() {
-  local spec cipher use_pbkdf2 probe probe_back
   local -a kdf
+  local spec cipher use_pbkdf2 probe probe_back
   local master_key ; master_key=$(read_master_key) || return 1
 
   for spec in "chacha20|1" "aes-256-cbc|1" "aes-256-cbc|0"; do
@@ -212,6 +212,7 @@ decrypt_provider_key() {
   if has_provider_key "$provider"; then
     # Active provider: its key is already decrypted in memory (load_provider_key).
     # Checked against PROVIDER too: analyze_media swaps PROVIDER_API_KEY temporarily.
+    # shellcheck disable=SC2153  # PROVIDER is the active provider (global, core.sh), not a typo of $provider
     if [[ -n $PROVIDER_API_KEY && $provider == "$PROVIDER_KEY_OWNER" && $provider == "$PROVIDER" ]]; then
       printf '%s' "$PROVIDER_API_KEY"
       return 0

@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -120,10 +120,9 @@ normalize_history() {
 # Heal the persisted history on disk (called on provider switch + before each turn).
 # Never touches a file that is not valid JSON, never rewrites when nothing changed.
 heal_history_file() {
-  local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local current normalized
-  [[ -r $messages_path ]] || return 0
-  current=$(<"$messages_path")
+  [[ -r $MESSAGES_FILE ]] || return 0
+  current=$(<"$MESSAGES_FILE")
   [[ -z $current ]] && return 0
   jq -e . >/dev/null 2>&1 <<< "$current" || { log_warn "Persisted history is not valid JSON — left untouched." ; return 0 ; }
   normalized=$(normalize_history "$current")
@@ -135,12 +134,12 @@ heal_history_file() {
   # ALWAYS conclude "different". Observed 2026-09-11 21:33 on a 550 KB history: the
   # warning fired although the history was already canonical (false positive).
   # One temp file, both documents inside, jq reads a FILE (no argv payload at all).
-  printf '[%s,%s]' "$current" "$normalized" > "${messages_path}.cmp"
-  if ! jq -e -c '.[0] == .[1]' "${messages_path}.cmp" >/dev/null 2>&1; then
+  printf '[%s,%s]' "$current" "$normalized" > "${MESSAGES_FILE}.cmp"
+  if ! jq -e -c '.[0] == .[1]' "${MESSAGES_FILE}.cmp" >/dev/null 2>&1; then
     log_warn "Protocol-tagged history detected on disk — normalizing it before the next turn."
-    printf '%s' "$normalized" > "${messages_path}.tmp" && mv -f "${messages_path}.tmp" "$messages_path"
+    printf '%s' "$normalized" > "${MESSAGES_FILE}.tmp" && mv -f "${MESSAGES_FILE}.tmp" "$MESSAGES_FILE"
   fi
-  rm -f "${messages_path}.cmp"
+  rm -f "${MESSAGES_FILE}.cmp"
 }
 
 # Persist the conversation history WITHOUT ever destroying a valid one.
@@ -163,4 +162,62 @@ persist_history() {
   fi
   printf '%s' "$doc" > "$tmp" || { log_error "Unable to write ${tmp##*/} — ${target##*/} left untouched." ; return 1 ; }
   mv -f "$tmp" "$target"
+}
+
+# -----------------------------------------------------------------------------
+# Action Ledger
+# -----------------------------------------------------------------------------
+# The pipeline's own record of what was really executed (2026-12-16). Written by
+# core.sh only, one JSON object per line in LEDGER_FILE, never by the model:
+# tools.sh treats it as a pipeline log (append-only, guarded). It is shown to the
+# active model before each human message, so the model checks its past actions
+# instead of rebuilding them from a long or consolidated conversation. No model
+# or provider name is ever recorded: the actions are from the entity, whatever model ran.
+#   {"type":"turn","time":"..."}       one per human message
+#   {"type":"action","time":"...","tool":"...","target":"...","rc":N,"empty":bool}
+
+ledger_record_turn() {
+  [[ -n ${LEDGER_FILE:-} ]] || return 0
+  printf '{"type":"turn","time":"%s"}\n' "$(get_datetime)" >> "$LEDGER_FILE" 2>/dev/null
+}
+
+ledger_record_action() {
+  # ledger_record_action <tool> <exit code> <empty output: true|false>
+  # The tool arguments come on STDIN: they can be far above the 128 KB argv limit.
+  [[ -n ${LEDGER_FILE:-} ]] || return 0
+  jq -Rsc --arg time "$(get_datetime)" --arg tool "$1" --argjson rc "${2:-0}" --argjson empty "${3:-false}" '
+    . as $raw | (try fromjson catch $raw) as $a
+    | (if ($a | type) == "object"
+       then ($a.path // $a.file_path // $a.cmd // $a.command // $a.url // $a.query // $a.prompt // $a.operation // $a)
+       else $a end) as $t
+    | { type: "action", time: $time, tool: $tool,
+        target: (($t | if type == "string" then . else tostring end) | gsub("[\\r\\n\\t]+"; " ") | .[0:160]),
+        rc: $rc, empty: $empty }' >> "$LEDGER_FILE" 2>/dev/null
+}
+
+ledger_render() {
+  # Prints the ledger message for the model, nothing when there is no ledger yet.
+  # Called BEFORE the new turn is recorded: the actions after the last turn record
+  # are the ones of the previous reply.
+  local size="${LEDGER_SIZE:-20}"
+  [[ -n ${LEDGER_FILE:-} && -s $LEDGER_FILE && $size -gt 0 ]] || return 0
+  tail -n $((size * 4 + 50)) "$LEDGER_FILE" | jq -rRs --argjson n "$size" '
+    [ split("\n")[] | select(length > 0) | (try fromjson catch empty) | select(type == "object") ] as $all
+    | [ $all[] | select(.type == "action") ] as $acts
+    | ($all | map(.type == "turn") | rindex(true)) as $last
+    | [ "[PIPELINE ACTION LEDGER]",
+        "Written by the pipeline after each tool call, never by you or the human: these are the actions really executed, oldest first, with their real outcome. When your memory of the conversation disagrees with this ledger, the ledger is right. Over the period it covers, an action that is not listed was not executed.",
+        "" ]
+      + (if ($acts | length) == 0 then ["(no action recorded yet)"]
+         else [ $acts[-$n:][]
+                | "\(.time) | \(.tool) | \(.target) | "
+                  + (if .rc == 0 then "ok" + (if .empty then ", no output" else "" end)
+                     else "FAILED (exit \(.rc))" end) ]
+         end)
+      + (if $last == null then []
+         else ([ $all[($last + 1):][] | select(.type == "action") ] | length) as $prev
+         | [ "", (if $prev == 0 then "Your previous reply executed no tool."
+                  else "Your previous reply executed \($prev) tool call(s): the last \($prev) above." end) ]
+         end)
+    | join("\n")' 2>/dev/null
 }

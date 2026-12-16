@@ -133,6 +133,11 @@ export PATH="$T/stub:$T/sys:$T/core"
 
 # shellcheck source=/dev/null
 source <(sed '/^MODE="install"$/,$d' "$ROOT/install.sh")
+
+# The test never has a terminal to answer: run from an interactive shell, the
+# real has_tty opens /dev/tty (the controlling terminal, even with stdin on
+# /dev/null), so every "no terminal" case asked the human and waited (2026-12-16)
+has_tty() { return 1; }
 set +x
 
 PREBUILTS=(

@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -257,7 +257,6 @@ api_call_type_completions() {
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -H "http-referer: ${ATTRIBUTION_REFERER}" \
             -H "x-title: ${ATTRIBUTION_TITLE}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -276,10 +275,9 @@ api_call_type_completions() {
       local response attempt=1 max_attempts=5 max_wait=120
       while (( attempt <= max_attempts )); do
         # Send custom payload and capture the output
-        response=$(curl "${curl_opts[@]}" "${url}" \
+        response=$(curl_wrapper "${curl_opts[@]}" "${url}" \
           -H "Content-Type: application/json" \
           -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-          -A "$USER_AGENT" \
           -d @- <<< "$payload" 2>/dev/null)
 
         # Parse potential errors from the response
@@ -342,7 +340,6 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc .
     ;;
 
@@ -357,7 +354,6 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc .
     ;;
 
@@ -410,7 +406,6 @@ api_call_type_completions() {
           -H "Content-Type: application/json" \
           -H "Accept: application/json" \
           -H "x-pm-appversion: web-lumo@5.0.0" \
-          -A "$USER_AGENT" \
           -d @- <<< "$payload" 2>/dev/null)
         curl_rc=$?
 
@@ -468,7 +463,6 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -493,7 +487,6 @@ api_call_type_completions() {
             -w "%output{$VENICE_BALANCE_FILE}balance: %header{x-venice-balance-usd}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -511,11 +504,11 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
-    # Liquid AI (same as generic but without forced user-agent)
+    # Liquid AI (same as generic but plain curl, never curl_wrapper: any custom
+    # user-agent, curl-impersonate's included, is rejected by the API)
     liquid)
       # Fix invalid 'uniqueItems' property from tools schema
       payload=$(jq -rc 'if has("tools") then .tools |= walk(if type == "object" then del(.uniqueItems) else . end) else . end' <<< "$payload" 2>/dev/null)
@@ -545,7 +538,6 @@ api_call_type_completions() {
         response=$(curl_wrapper "${curl_opts[@]}" "${url}" \
           -H "Content-Type: application/json" \
           -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-          -A "$USER_AGENT" \
           -d @- <<< "$payload" 2>/dev/null)
 
         # Parse potential errors from the response
@@ -596,7 +588,6 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -621,7 +612,6 @@ api_call_type_completions() {
             -H "HTTP-Referer: ${ATTRIBUTION_REFERER}" \
             -H "X-OpenRouter-Title: ${ATTRIBUTION_TITLE}" \
             -H "X-OpenRouter-Categories: ${ATTRIBUTION_CATEGORIES}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -655,7 +645,6 @@ api_call_type_completions() {
             -H "HTTP-Referer: ${ATTRIBUTION_REFERER}" \
             -H "X-OpenRouter-Title: ${ATTRIBUTION_TITLE}" \
             -H "X-OpenRouter-Categories: ${ATTRIBUTION_CATEGORIES}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
 
@@ -665,7 +654,6 @@ api_call_type_completions() {
       curl_wrapper "${curl_opts[@]}" "${url}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-            -A "$USER_AGENT" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
     ;;
   esac
@@ -749,7 +737,6 @@ api_call_type_responses() {
   curl_wrapper "${curl_opts[@]}" "${url}" \
         -H "Content-Type: application/json" \
         -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
-        -A "$USER_AGENT" \
         -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
 }
 
@@ -864,7 +851,6 @@ api_call_type_messages() {
         -H "Content-Type: application/json" \
         -H "x-api-key: ${PROVIDER_API_KEY}" \
         -H "anthropic-version: ${version}" \
-        -A "$USER_AGENT" \
         -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."
 }
 
@@ -1028,19 +1014,36 @@ handle_response() {
       # leaked provider-specific keys into messages.json (reasoning_content,
       # annotations, audio, refusal, name:null) -> poisoned on the NEXT provider
       # switch (Infomaniak 400 / 56 pydantic errors on messages[25]).
-      assistant_msg=$(jq -rc '
-        (.choices[0].message // {}) as $m
-        | ((($m.tool_calls // []) | length) > 0) as $tc
-        | { role: "assistant",
-            content: (if $tc and (($m.content // "") | length) == 0 then null
-                         else ($m.content // null) end) }
-        + (if $tc then
-             { tool_calls: [ $m.tool_calls[] | { id: .id, type: "function",
-                 function: { name: .function.name,
-                   arguments: (if ((.function.arguments // null) | type) == "string"
-                               then .function.arguments
-                               else ((.function.arguments // {}) | tostring) end) } } ] }
-           else {} end)' <<<"$raw_res" 2>/dev/null)
+      # TWO shapes, like the anthropic branch (2026-12-15): the canonical form
+      # alone was used for BOTH destinations, so the wire lost reasoning_content
+      # between tool steps of the SAME turn (DeepSeek thinking mode requires it
+      # back when tools are sent, and the model lost its plan between steps).
+      #   - history_assistant_msg = canonical form -> messages.json (clean across switches)
+      #   - assistant_msg = canonical form + reasoning_content -> wire, this turn only
+      #     (still removed for groq/grok/openai by api_call_type_completions)
+      #   Both are computed from $raw_res (stdin): no --argjson, a tool call carrying
+      #   a whole file would exceed the 128 KB argument limit (E2BIG).
+      # shellcheck disable=SC2016  # $m and $tc are jq variables, not shell ones
+      local canonical_jq='
+        def canonical:
+          (.choices[0].message // {}) as $m
+          | ((($m.tool_calls // []) | length) > 0) as $tc
+          | { role: "assistant",
+              content: (if $tc and (($m.content // "") | length) == 0 then null
+                           else ($m.content // null) end) }
+          + (if $tc then
+               { tool_calls: [ $m.tool_calls[] | { id: .id, type: "function",
+                   function: { name: .function.name,
+                     arguments: (if ((.function.arguments // null) | type) == "string"
+                                 then .function.arguments
+                                 else ((.function.arguments // {}) | tostring) end) } } ] }
+             else {} end);'
+      history_assistant_msg=$(jq -rc "${canonical_jq} canonical" <<<"$raw_res" 2>/dev/null)
+      assistant_msg=$(jq -rc "${canonical_jq}"'
+        (.choices[0].message.reasoning_content // null) as $rc
+        | canonical
+        + (if ($rc | type) == "string" and ($rc | length) > 0
+           then { reasoning_content: $rc } else {} end)' <<<"$raw_res" 2>/dev/null)
       reasoning=$(jq -rc '.choices[0].message.reasoning // .choices[0].message.reasoning_content' <<<"$raw_res" 2>/dev/null)
       content=$(jq -rc '.choices[0].message.content' <<<"$raw_res" 2>/dev/null)
       refusal=$(jq -rc '.choices[0].message.refusal' <<<"$raw_res" 2>/dev/null)

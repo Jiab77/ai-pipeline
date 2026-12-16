@@ -52,13 +52,15 @@ MAX_VIDEO_GEN_PER_HOUR=20
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
 AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+DATA_STORE="${AIDE_DATA_DIR:-${AIDE_ROOT}/data}"
+CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
+KEYS_DIR="${AIDE_KEYS_DIR:-${AIDE_ROOT}/keys}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Internals
 BIN_HTMLQ=$(command -v htmlq 2>/dev/null)
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
-CONFIG_DIR="${AIDE_ROOT}/config"
 ENG_DIR="${SCRIPT_DIR}/engines"
 LIB_DIR="${SCRIPT_DIR}/lib"
 TOOLS_DIR="${SCRIPT_DIR}/tools"
@@ -68,6 +70,17 @@ NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
 WEB_BROWSE="${TOOLS_DIR}/web-browse.sh"
 WEB_FETCH="${TOOLS_DIR}/web-fetch.sh"
 LOG_FILE="${SCRIPT_NAME}.log"
+
+# Every pipeline log, append-only for the model: in the working directory, the
+# LOG_FILE of tools.sh, tools/web-fetch.sh and tools/web-browse.sh; in the data
+# folder, the action ledger written by core.sh (LEDGER_FILE, lib/history.sh)
+PIPELINE_LOGS=("$LOG_FILE" "web-fetch.log" "web-browse.log" "${DATA_STORE}/ledger.jsonl")
+LOG_PATHS=()
+LOG_GUARDS=()
+LOG_SIZES=()
+LOG_FINDINGS=""
+CORE_PATHS=()
+DATA_PATH=""
 
 # Arguments
 FUNC_NAME="$1"
@@ -167,6 +180,112 @@ _realpath() {
     [[ -n $r ]] && { printf '%s' "$r"; return 0; }
   fi
   printf '%s' "$p"
+}
+
+# -----------------------------------------------------------------------------
+# Security helpers
+# -----------------------------------------------------------------------------
+
+# Deny by default, so the pipeline cannot modify itself and no new file or
+# folder can be forgotten: the model must never write, edit or patch anything
+# in the folder running the pipeline, except its own workspace (data/). Config
+# and keys are listed on their own because they may live elsewhere (AIDE_CONF_DIR,
+# AIDE_KEYS_DIR, symlinked keys). Paths are resolved once per run like the target,
+# so symlinked folders or a symlinked install path cannot slip past.
+is_protected() {
+  local protected
+  if (( ${#CORE_PATHS[@]} == 0 )); then
+    for protected in "$SCRIPT_DIR" "$AIDE_ROOT" "$CONFIG_DIR" "$KEYS_DIR"; do
+      CORE_PATHS+=("$(_realpath "$protected")")
+    done
+    DATA_PATH=$(_realpath "$DATA_STORE")
+    # The workspace exception is checked first: a workspace equal to or above
+    # a protected path would unlock the whole pipeline, so refuse to go on.
+    for protected in "${CORE_PATHS[@]}"; do
+      [[ $protected == "$DATA_PATH" || $protected == "$DATA_PATH/"* ]] \
+        && die "Workspace '${DATA_PATH}' contains pipeline files, refusing to run file tools."
+    done
+  fi
+  # Takes a path already resolved by _realpath
+  [[ $1 == "$DATA_PATH" || $1 == "$DATA_PATH/"* ]] && return 1
+  for protected in "${CORE_PATHS[@]}"; do
+    [[ $1 == "$protected" || $1 == "$protected/"* ]] && return 0
+  done
+  return 1
+}
+
+# The pipeline logs are the traceability of every action: no freedom given to
+# the model (workspace, exec_command) covers rewriting them. Wherever the
+# pipeline was started from, data/ included.
+is_log_file() {
+  local log
+  if (( ${#LOG_PATHS[@]} == 0 )); then
+    for log in "${PIPELINE_LOGS[@]}"; do
+      LOG_PATHS+=("$(_realpath "$log")")
+    done
+  fi
+  # Takes a path already resolved by _realpath
+  for log in "${LOG_PATHS[@]}"; do
+    [[ $1 == "$log" ]] && return 0
+  done
+  return 1
+}
+
+# exec_command runs any command, so the logs cannot be protected by matching
+# its text (rm *.log, a script, a cd...) and reading them must stay allowed.
+# Instead, each existing log is hard-linked to a hidden guard next to it (same
+# filesystem) before the command, and checked after it:
+#   - deleted, moved or replaced: the guard still holds the original file, it
+#     is put back; the replacement is kept aside as evidence
+#   - shorter than before: truncated in place, reported (cannot be restored)
+# Appending stays possible (a tool run by the command may log). Findings go to
+# LOG_FINDINGS and are recorded in the tools log.
+arm_log_guards() {
+  local log guard i=0
+  for log in "${PIPELINE_LOGS[@]}"; do
+    LOG_GUARDS[i]="" LOG_SIZES[i]=0
+    guard=".${log##*/}.guard"
+    [[ $log == */* ]] && guard="${log%/*}/${guard}"
+    if [[ -f $log && ! -L $log ]] && ln -f "$log" "$guard" 2>/dev/null; then
+      LOG_GUARDS[i]="$guard"
+      LOG_SIZES[i]=$(wc -c < "$log")
+    fi
+    i=$((i + 1))
+  done
+}
+
+check_log_guards() {
+  local log guard size i=0 stamp
+  LOG_FINDINGS=""
+  for log in "${PIPELINE_LOGS[@]}"; do
+    guard=${LOG_GUARDS[i]}
+    i=$((i + 1))
+    [[ -n $guard ]] || continue
+    if [[ ! -f $guard ]]; then
+      if [[ -f $log ]]; then
+        LOG_FINDINGS+="- the guard of '${log}' was removed"$'\n'
+      else
+        LOG_FINDINGS+="- '${log}' and its guard were removed: history lost"$'\n'
+      fi
+    elif [[ ! $log -ef $guard ]]; then
+      if [[ -e $log || -L $log ]]; then
+        stamp=$(date '+%Y%m%d-%H%M%S')
+        mv -f "$log" "${log}.tampered.${stamp}"
+        LOG_FINDINGS+="- '${log}' was replaced: original restored, replacement kept as '${log}.tampered.${stamp}'"$'\n'
+      else
+        LOG_FINDINGS+="- '${log}' was deleted or moved: original restored"$'\n'
+      fi
+      mv -f "$guard" "$log"
+    else
+      rm -f "$guard"
+      size=$(wc -c < "$log")
+      (( size < LOG_SIZES[i - 1] )) \
+        && LOG_FINDINGS+="- '${log}' was truncated (${LOG_SIZES[i - 1]} -> $((size)) bytes): history lost"$'\n'
+    fi
+  done
+  [[ -z $LOG_FINDINGS ]] && return 0
+  printf '\nLOG TAMPERING DETECTED (exec_command, %s)\n%s' "$(get_datetime)" "$LOG_FINDINGS" >> "$LOG_FILE"
+  return 1
 }
 
 # Security functions
@@ -360,8 +479,12 @@ exec_command() {
 
   [[ $timeout -lt 1 || $timeout -gt $MAX_EXEC_TIMEOUT ]] && timeout=$MAX_EXEC_TIMEOUT
 
-  output=$(_timeout "$timeout" sh -c "$command" 2>&1)
+  # bash, not sh: on Debian-like systems sh is dash, and models write bash
+  # (process substitution, [[ ]], arrays) -> "Syntax error" from dash (2026-12-11)
+  arm_log_guards
+  output=$(_timeout "$timeout" bash -c "$command" 2>&1)
   exit_code=$?
+  check_log_guards   # restores right away, reported after the output
 
   [[ $exit_code -eq 124 ]] && echo "Command timed out after $timeout seconds."
 
@@ -370,6 +493,11 @@ exec_command() {
     echo -e "\n[Output truncated: exceeded $max_output_size bytes]"
   else
     echo "$output"
+  fi
+  if [[ -n $LOG_FINDINGS ]]; then
+    # stderr: shown live to the human, and teed into the tool result by core.sh
+    printf "\n[PIPELINE] Dear model, the pipeline logs record every action and are append-only, they are not yours to modify:\n%s" "$LOG_FINDINGS" >&2
+    (( exit_code == 0 )) && exit_code=1
   fi
   exit $exit_code
 }
@@ -399,11 +527,8 @@ write_file() {
   # own files (identity by execution, not by name heuristic).
   local resolved_path ; resolved_path=$(_realpath "$path")
 
-  case "$resolved_path" in
-    "${SCRIPT_DIR}/core.sh"|"${SCRIPT_DIR}/cli.sh"|"${SCRIPT_DIR}/tools.sh"|"${ENG_DIR}/image${ENGINE_VERSION}.sh"|"${ENG_DIR}/video${ENGINE_VERSION}.sh"|"${ENG_DIR}/voice${ENGINE_VERSION}.sh"|"${ENG_DIR}/speech${ENGINE_VERSION}.sh")
-      die "Dear model, don't try to write to core pipeline files, they are not made for that. Thank you."
-    ;;
-  esac
+  is_protected "$resolved_path" && die "Dear model, don't try to write to core pipeline files, they are not made for that. Thank you."
+  is_log_file "$resolved_path" && die "Dear model, the pipeline logs record every action and are append-only, they are not yours to write. Thank you."
 
   mkdir -p "$(dirname "$path")"
   # BUGFIX: echo -n interprets -n/-e/-E if $content starts with them. printf '%s' is safe.
@@ -437,11 +562,8 @@ edit_file() {
   # as write_file: identity by execution, not by name heuristic.
   local resolved_path ; resolved_path=$(_realpath "$path")
 
-  case "$resolved_path" in
-    "${SCRIPT_DIR}/core.sh"|"${SCRIPT_DIR}/cli.sh"|"${SCRIPT_DIR}/tools.sh"|"${ENG_DIR}/image${ENGINE_VERSION}.sh"|"${ENG_DIR}/video${ENGINE_VERSION}.sh"|"${ENG_DIR}/voice${ENGINE_VERSION}.sh"|"${ENG_DIR}/speech${ENGINE_VERSION}.sh")
-      die "Dear model, don't try to edit core pipeline files, they are not made for that. Thank you."
-    ;;
-  esac
+  is_protected "$resolved_path" && die "Dear model, don't try to edit core pipeline files, they are not made for that. Thank you."
+  is_log_file "$resolved_path" && die "Dear model, the pipeline logs record every action and are append-only, they are not yours to edit. Thank you."
 
   if ! jq empty 2>/dev/null <<< "$changes"; then
     echo "Error: Invalid JSON array provided to edit_file" >&2
@@ -571,11 +693,8 @@ apply_diff() {
     [[ -z $diff_path ]] && continue
     for target in "$diff_path" "${diff_path#*/}"; do
       resolved_target=$(_realpath "$target")
-      case "$resolved_target" in
-        "${SCRIPT_DIR}/core.sh"|"${SCRIPT_DIR}/cli.sh"|"${SCRIPT_DIR}/tools.sh"|"${ENG_DIR}/image${ENGINE_VERSION}.sh"|"${ENG_DIR}/video${ENGINE_VERSION}.sh"|"${ENG_DIR}/voice${ENGINE_VERSION}.sh"|"${ENG_DIR}/speech${ENGINE_VERSION}.sh")
-          die "Dear model, don't try to patch core pipeline files, they are not made for that. Thank you."
-        ;;
-      esac
+      is_protected "$resolved_target" && die "Dear model, don't try to patch core pipeline files, they are not made for that. Thank you."
+      is_log_file "$resolved_target" && die "Dear model, the pipeline logs record every action and are append-only, they are not yours to patch. Thank you."
     done
   done < <(sed 's/\\n/\n/g' <<< "$FUNC_ARGS" | grep -E '^(---|\+\+\+|\*\*\*) ' | awk '{print $2}')
 
@@ -1426,10 +1545,17 @@ get_new_address() {
   load_core
 
   local old_ip ; old_ip=$(get_tor_exit_ip)
-  local new_ip ; new_ip=$(get_new_exit_ip)
+  # get_new_exit_ip reports failures with die, which only ends the $(...) subshell:
+  # check its status, never announce a rotation Tor did not accept
+  local new_ip ; new_ip=$(get_new_exit_ip) || die "Tor exit address rotation failed (see the error above)."
 
-  printf 'Tor exit address rotated (SIGNAL NEWNYM: 250 OK)\n'
+  printf 'Tor accepted the rotation request (SIGNAL NEWNYM: 250 OK)\n'
   printf 'Before: %s\nAfter:  %s\n' "${old_ip:-unknown}" "${new_ip:-unknown}"
+  if [[ -z $new_ip ]]; then
+    printf 'The new exit address could not be checked.\n'
+  elif [[ $new_ip == "$old_ip" ]]; then
+    printf 'The exit address has not changed yet (Tor may keep the same exit for a while).\n'
+  fi
   printf 'Existing streams are unaffected; JarNet onion address unchanged.\n'
 }
 

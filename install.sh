@@ -13,7 +13,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.3.2
+# Version: 0.3.3
 # ==============================================================================
 
 # Options
@@ -32,7 +32,7 @@ CLI_FILE="cli.sh"
 # Commands the pipeline uses (command names: packages are resolved at run time)
 BIN_DEPS=("git" "curl" "tor" "glow" "figlet" "awk" "sed" "openssl" "iconv" "jq" "htmlq" "websocat" "curl-impersonate" "socat" "ffmpeg" "ffprobe" "exiftool" "chafa" "file" "grep" "cut" "tr" "printf")
 BIN_DEPS_LINUX=("arecord")                        # Mic recording (Alt+V), desktop Linux only
-BIN_DEPS_TERMUX=("adb" "termux-clipboard-get")    # termux-api provides the termux-* commands
+BIN_DEPS_TERMUX=("adb" "nmap" "termux-clipboard-get")    # termux-api provides the termux-* commands, nmap finds the wireless ADB port (web-browse)
 
 # Commands that may be built with cargo when neither a package nor a prebuilt binary provides them
 # (any command listed in PREBUILTS below is tried as a prebuilt binary first)

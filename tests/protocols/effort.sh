@@ -25,6 +25,7 @@ source core.sh >/dev/null 2>&1
 set +x
 
 curl() { cat > "${OUT}/body.json"; printf '{}'; }
+curl_wrapper() { curl "$@"; }   # curl_wrapper uses curl-impersonate when installed: stub it too
 BACKEND=external
 PROVIDER_API_KEY=dummy-key-123
 USE_TOR=false

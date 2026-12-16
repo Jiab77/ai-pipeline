@@ -18,9 +18,12 @@ if [[ ${1:-} == --verbose ]]; then VERBOSE=true; fi
 SUITES=(
   "lib/run-all.sh"
   "core/keyring-cache.sh"
+  "core/ledger.sh"
+  "cli/chat-routing.sh"
   "tools/guards.sh"
   "web/memory-api.sh"
   "protocols/anthropic-messages.sh"
+  "protocols/openai-chat.sh"
   "protocols/openai-responses.sh"
   "protocols/effort.sh"
   "install/installer.sh"

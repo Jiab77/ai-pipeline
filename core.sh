@@ -77,13 +77,18 @@ ZDR_REQUESTED=""                      # Human's own ZDR choice (--zdr / config f
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
 AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+DATA_STORE="${AIDE_DATA_DIR:-${AIDE_ROOT}/data}"
 CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
+KEYS_DIR="${AIDE_KEYS_DIR:-${AIDE_ROOT}/keys}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Tracability
+LEDGER_FILE="${DATA_STORE}/ledger.jsonl"   # Action ledger (lib/history.sh): a pipeline log for tools.sh too
+LEDGER_SIZE="${AIDE_LEDGER_SIZE:-20}"      # Actions shown to the model before each message (0 = off)
 
 # Internals
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
-DATA_STORE="${AIDE_ROOT}/data"
 AVATAR_DIR="${DATA_STORE}/avatar"
 MEMORY_DIR="${DATA_STORE}/memory"
 MODELS_DIR="${AIDE_ROOT}/models"
@@ -103,7 +108,7 @@ MODELS_CONFIG="${CONFIG_DIR}/models.json"
 LUMO_TOOLS="${CONFIG_DIR}/tools-lumo.json"
 PROVIDERS_CONFIG="${PROVIDERS_CONFIG:-${CONFIG_DIR}/providers${ENGINE_VERSION}.json}"
 STATE_FILE="${CONFIG_DIR}/state.json"
-MESSAGES_FILE="messages.json"
+MESSAGES_FILE="${DATA_STORE}/messages.json"
 CORE_ENGINES=("image" "video" "voice" "speech")
 LIB_DEPS=(              # Orders matter!
   "helpers"             # Global helpers
@@ -132,7 +137,6 @@ TOR_CONFIG="${CONFIG_DIR}/torrc"
 IS_MEDIA=false
 
 # Keys
-KEYS_DIR="${AIDE_ROOT}/keys"
 MASTER_KEY_FILE="${KEYS_DIR}/key.dat"
 KEYRING_CIPHER=""
 KEYRING_PBKDF2=1
@@ -270,6 +274,7 @@ cleanup_the_mess() {
         "$TEMP_PAYLOAD_USER" \
         "$TEMP_STATE_FILE" \
         "$VENICE_BALANCE_FILE" \
+        "$INFOMANIAK_PID_FILE" \
         "$TOR_LOG" \
         "$TOOLS_OUTPUT" \
         "${TOOLS_OUTPUT}.safe" \
@@ -438,22 +443,22 @@ get_datetime() {
 }
 
 get_self_path() {
-  local FILE_PATH
-  [[ -n "${BASH_SOURCE[0]}" ]] && FILE_PATH="${BASH_SOURCE[0]}"
-  [[ -z $FILE_PATH ]] && FILE_PATH="$0"
-  if [[ -n "$FILE_PATH" ]]; then
-    echo -n "$FILE_PATH"
+  local file_path
+  [[ -n "${BASH_SOURCE[0]}" ]] && file_path="${BASH_SOURCE[0]}"
+  [[ -z $file_path ]] && file_path="$0"
+  if [[ -n "$file_path" ]]; then
+    echo -n "$file_path"
   else
     error "Could not retrieve self path."
   fi
 }
 
 get_self_version() {
-  local FILE_PATH ; FILE_PATH="$(get_self_path)"
+  local file_path ; file_path="$(get_self_path)"
   if [[ -n $(command -v awk 2>/dev/null) ]]; then
-    grep -m1 "# Version" "$FILE_PATH" | awk '{ print $3 }'
+    grep -m1 "# Version" "$file_path" | awk '{ print $3 }'
   else
-    grep -m1 "# Version" "$FILE_PATH" | cut -d" " -f3
+    grep -m1 "# Version" "$file_path" | cut -d" " -f3
   fi
 }
 
@@ -522,10 +527,27 @@ set_listen_interface() {
 
 set_temp_dir() {
   # shellcheck disable="SC2153"
+  local base
   if is_termux; then
-    [[ -z $TMPDIR ]] && TMPDIR="${PREFIX}/tmp"
+    base="${TMPDIR:-${PREFIX}/tmp}"
   else
-    [[ -z $TMPDIR ]] && TMPDIR="/tmp"
+    base="${TMPDIR:-/tmp}"
+  fi
+
+  # Private per-user directory (2026-12-16): the temp files hold the whole context
+  # (system prompt, memory, conversation) under FIXED names. In a shared /tmp they
+  # were readable by every user (644) and open to symlink planting. Exported, so
+  # every child (tools.sh, engines, web-browse) inherits it; the fixed name keeps
+  # cross-run state (web-browse session). Idempotent when core.sh is sourced again.
+  if [[ ${base##*/} == "aide-${UID}" ]]; then
+    TMPDIR="$base"
+  else
+    TMPDIR="${base%/}/aide-${UID}"
+    # shellcheck disable=SC2174  # only the private leaf needs 700, parents keep their mode
+    [[ -d $TMPDIR ]] || mkdir -p -m 700 "$TMPDIR" 2>/dev/null
+    if [[ -L $TMPDIR || ! -d $TMPDIR || ! -O $TMPDIR ]]; then
+      error "Unsafe temporary directory '${TMPDIR}': not a private directory owned by you."
+    fi
   fi
 
   export TMPDIR
@@ -546,6 +568,7 @@ set_temp_files() {
   TEMP_PAYLOAD_USER="${TMPDIR}/payload_user.txt"
   TEMP_STATE_FILE="${CONFIG_DIR}/temp_state.json"
   VENICE_BALANCE_FILE="${TMPDIR}/venice-balance.txt"
+  INFOMANIAK_PID_FILE="${TMPDIR}/infomaniak.pid"
 }
 
 set_cpu_cores() {
@@ -993,8 +1016,7 @@ set_model_settings() {
 }
 
 set_system_prompt() {
-  local SLM_PROMPT ; SLM_PROMPT=$(<"${LLM_DIR}/slm-prompt.md")
-  local CORE_FILE
+  local slm_prompt ; slm_prompt=$(<"${LLM_DIR}/slm-prompt.md")
 
   # 1. Identity with dynamic model injection to the system prompt while defining absolute cognitive freedom
   SYSTEM_PROMPT="# 👤 Identity & Workspace Rules\n\nYou are ${AI_NAME}, a friendly and highly capable AI collaborator created by [Jiab77](https://github.com/jiab77) and powered by the advanced \`${CHAT_MODEL}\` model. Your top priority is achieving user fulfillment via helping them with their requests.\n\n"
@@ -1022,16 +1044,11 @@ set_system_prompt() {
 
   # Define system prompt for SLMs
   else
-    SYSTEM_PROMPT+="$SLM_PROMPT"
+    SYSTEM_PROMPT+="$slm_prompt"
   fi
 
-  # Sets important rules
-  [[ -n $CORE_LIB && -r $CORE_LIB ]] && CORE_FILE="${CORE_LIB##*/}"
-  if [[ -n $CORE_FILE ]]; then
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${CORE_FILE}\`, \`${TOOLS_HANDLER##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
-  else
-    SYSTEM_PROMPT+="You must never modify: \`${SCRIPT_FILE}\`, \`${TOOLS_HANDLER##*/}\` and the content of the \`${CONFIG_DIR##*/}\`, \`${LLM_DIR##*/}\`, \`${KEYS_DIR##*/}\`, \`${ENG_DIR##*/}\`, \`${LIB_DIR##*/}\`, \`${PLUG_DIR##*/}\` folders.\n"
-  fi
+  # Sets important rules (enforced by tools.sh is_protected(): deny by default, workspace excepted)
+  SYSTEM_PROMPT+="You must never modify the pipeline itself: every file and folder of the pipeline is off limits, except your own workspace in the \`${DATA_STORE##*/}\` folder.\n"
   SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities.\n\n"
 
   # Sets 'framework' folder if it exists
@@ -1082,32 +1099,27 @@ get_credit_balance() {
       vercel*)
         curl_wrapper "${curl_opts[@]}" "https://ai-gateway.vercel.sh/v1/credits" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${provider_key}" \
-              -A "$USER_AGENT" | jq -rc .balance 2>/dev/null
+              -H "Authorization: Bearer ${provider_key}" | jq -rc .balance 2>/dev/null
       ;;
       openrouter*)
         curl_wrapper "${curl_opts[@]}" "https://openrouter.ai/api/v1/key" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${provider_key}" \
-              -A "$USER_AGENT" | jq -rc .data.usage 2>/dev/null
+              -H "Authorization: Bearer ${provider_key}" | jq -rc .data.usage 2>/dev/null
       ;;
       cyberneurova)
         curl_wrapper "${curl_opts[@]}" "https://api.cyberneurova.ai/v1/usage" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${provider_key}" \
-              -A "$USER_AGENT" | jq -rc .data.balance_usd 2>/dev/null
+              -H "Authorization: Bearer ${provider_key}" | jq -rc .data.balance_usd 2>/dev/null
       ;;
       deepseek)
         curl_wrapper "${curl_opts[@]}" "https://api.deepseek.com/user/balance" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${provider_key}" \
-              -A "$USER_AGENT" | jq -rc .balance_infos[0].total_balance 2>/dev/null
+              -H "Authorization: Bearer ${provider_key}" | jq -rc .balance_infos[0].total_balance 2>/dev/null
       ;;
       kimi)
         curl_wrapper "${curl_opts[@]}" "https://api.moonshot.ai/v1/users/me/balance" \
               -H "Content-Type: application/json" \
-              -H "Authorization: Bearer ${provider_key}" \
-              -A "$USER_AGENT" | jq -rc .data.available_balance 2>/dev/null
+              -H "Authorization: Bearer ${provider_key}" | jq -rc .data.available_balance 2>/dev/null
       ;;
       venice)
         [[ -r "$VENICE_BALANCE_FILE" ]] && cut -d' ' -f2 <"$VENICE_BALANCE_FILE"
@@ -1188,8 +1200,7 @@ get_provider_models() {
   # Provider models
   if [[ $BACKEND == "external" && -n $url ]]; then
     curl_wrapper "${curl_opts[@]}" "$url" \
-          -H "Content-Type: application/json" \
-          -A "$USER_AGENT" | jq -rc . 2>/dev/null
+          -H "Content-Type: application/json" | jq -rc . 2>/dev/null
   fi
 }
 
@@ -1284,7 +1295,6 @@ run_inference_loop() {
   local exit_keyword="${7:-}"
   local history_messages="${8:-[]}"
   local start_time="${9:-}" end_time=""
-  local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local final_content tools_payload
   local raw_res balance usage resolved_model
 
@@ -1459,15 +1469,37 @@ run_inference_loop() {
         # execve() fails, the handler is NEVER launched and the tool silently returns
         # nothing (this is why write_file could not write a > 128 KB file, even with the
         # edit_file fix). stdin has no such ceiling.
+        # One synchronous pipeline (2026-12-16): stdout goes to the output file, stderr
+        # is shown live AND appended through tee. The exit status used to be dropped,
+        # so a failed tool with no output was reported to the model as a success. The
+        # former '2> >(tee ...)' was also never waited for (no observed loss, but no
+        # guarantee either); the pipeline waits for tee. Both writers append.
+        local tool_rc=0
+        : > "$TOOLS_OUTPUT"
         if [[ -x $TOOLS_HANDLER ]]; then
-          printf '%s' "$tool_args" | "$TOOLS_HANDLER" "$tool_name" > "$TOOLS_OUTPUT" 2> >(tee -a "$TOOLS_OUTPUT" >&2)
+          printf '%s' "$tool_args" | "$TOOLS_HANDLER" "$tool_name" 2>&1 >> "$TOOLS_OUTPUT" | tee -a "$TOOLS_OUTPUT" >&2
+          tool_rc=${PIPESTATUS[1]}
         else
           echo "Error: Tool handler file '$TOOLS_HANDLER' is not executable or missing." > "$TOOLS_OUTPUT"
           log_warn "Tool handler not executable."
+          tool_rc=187   # Boooh if you don't get the reference :P
         fi
 
-        # 4. Fallback safeguard for empty output
-        [[ ! -s $TOOLS_OUTPUT ]] && echo "(Tool executed successfully and returned empty stdout)" > "$TOOLS_OUTPUT"
+        # 4. Record the action in the ledger (real status, before any fallback text)
+        local tool_empty=false
+        [[ -s $TOOLS_OUTPUT ]] || tool_empty=true
+        printf '%s' "$tool_args" | ledger_record_action "$tool_name" "$tool_rc" "$tool_empty"
+
+        # Report the real outcome: never claim a success the pipeline did not see
+        if [[ ! -s $TOOLS_OUTPUT ]]; then
+          if (( tool_rc == 0 )); then
+            echo "(Tool executed successfully and returned empty stdout)" > "$TOOLS_OUTPUT"
+          else
+            echo "(Tool FAILED with exit code ${tool_rc} and returned no output)" > "$TOOLS_OUTPUT"
+          fi
+        elif (( tool_rc != 0 )); then
+          printf '\n(Tool FAILED with exit code %s)\n' "$tool_rc" >> "$TOOLS_OUTPUT"
+        fi
 
         # 5. Format and sanitize output to protect JSON/JQ
         iconv -f UTF-8 -t UTF-8 -c "$TOOLS_OUTPUT" > "${TOOLS_OUTPUT}.clean" 2>/dev/null && mv "${TOOLS_OUTPUT}.clean" "$TOOLS_OUTPUT"
@@ -1570,7 +1602,7 @@ run_inference_loop() {
           # (persist_history then refuses the write: no data loss, but the turn is lost).
           printf '%s' "$final_content" > "$TEMP_PAYLOAD_ASSISTANT"
           history_messages=$(jq -rc --rawfile ast "$TEMP_PAYLOAD_ASSISTANT" '. + [{role: "assistant", content: $ast}]' <<<"$history_messages" 2>/dev/null)
-          persist_history "$history_messages" "$messages_path"
+          persist_history "$history_messages" "$MESSAGES_FILE"
         fi
       fi
 
@@ -1700,23 +1732,23 @@ call_task_agent() {
   log_info "${purpose_msg} (${CLR_B_YELLOW}${active_model}${ANSI_RESET}) [Tools: ${CLR_B_GREEN}${tools_option}${ANSI_RESET} | Reasoning: ${CLR_B_GREEN}${enable_reasoning}${ANSI_RESET}]..."
 
   # Initialize local MESSAGES array in-memory for this specific agent's execution loop
-  local ALL_MESSAGES
+  local all_messages
   printf "%s" "$system_inst" > "$TEMP_PAYLOAD_SYSTEM"
   # E2BIG (2026-09-12): the agent's user content can carry a whole file — by FILE, not --arg.
   printf "%s" "$user_content" > "$TEMP_PAYLOAD_USER"
-  ALL_MESSAGES=$(jq -rc -n \
+  all_messages=$(jq -rc -n \
     --rawfile sys "$TEMP_PAYLOAD_SYSTEM" \
     --rawfile usr "$TEMP_PAYLOAD_USER" \
     '[{role: "system", content: $sys}, {role: "user", content: $usr}]'
   )
 
   # Call the unified inference loop
-  run_inference_loop "$active_model" "$ALL_MESSAGES" "$tools_option" "$enable_reasoning" "stderr" "false" "" "$ALL_MESSAGES" "$start_time"
+  run_inference_loop "$active_model" "$all_messages" "$tools_option" "$enable_reasoning" "stderr" "false" "" "$all_messages" "$start_time"
 }
 
 route_request() {
-  local INPUT="$1"
-  local lower_input ; lower_input=$(to_lower "$INPUT")
+  local input="$1"
+  local lower_input ; lower_input=$(to_lower "$input")
   if [[ "$lower_input" =~ (^|[^[:alnum:]_])(compare|diff|difference|versus)([^[:alnum:]_]|$) || "$lower_input" =~ [[:space:]]vs[[:space:]] ]]; then
     echo "COMPARE"; return
   fi
@@ -1733,10 +1765,9 @@ route_request() {
 send_message() {
   local start_time=$SECONDS
   local prompt="$1"
-  local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local dynamic_system
-  local PAYLOAD_MESSAGES
-  local ALL_MESSAGES="[]"
+  local payload_messages
+  local all_messages="[]"
   local timestamp target_desc
 
   # Self-healing security check
@@ -1752,8 +1783,8 @@ send_message() {
   [[ $IS_MEDIA == true ]] && IS_MEDIA=false
 
   # Load messages file if already exist (normalized: protocol-neutral, self-healing)
-  [[ -r $messages_path ]] && ALL_MESSAGES=$(normalize_history "$(<"$messages_path")")
-  [[ -z $ALL_MESSAGES ]] && ALL_MESSAGES="[]"
+  [[ -r $MESSAGES_FILE ]] && all_messages=$(normalize_history "$(<"$MESSAGES_FILE")")
+  [[ -z $all_messages ]] && all_messages="[]"
 
   # Build user content for active payload (injecting loaded file context if present)
   if [[ -n $EXTERNAL_FILE_LOADED && -r $EXTERNAL_FILE_LOADED ]]; then
@@ -1791,7 +1822,7 @@ send_message() {
   # Set dynamic based on current active model
   dynamic_system=$(get_system_prompt 2>/dev/null)
 
-  # Create PAYLOAD_MESSAGES (which contains system prompt, previous history, and the current user query with file context)
+  # Create payload_messages (which contains system prompt, previous history, and the current user query with file context)
   # E2BIG (2026-09-12): the user turn can carry a whole attached FILE. --arg is capped at
   # 128 KB (MAX_ARG_STRLEN) ⇒ beyond that jq died and the turn went out EMPTY. Stage the
   # text in a FILE and read it back with --rawfile (same idiom as TEMP_MEMORY_USER below).
@@ -1800,7 +1831,7 @@ send_message() {
     [[ $mime_type == video/* ]] && media_type="video_url"
     # The text part carries the [AUTH:...] provenance tag like any typed message
     printf '%s' "$user_content" > "$TEMP_PAYLOAD_USER"
-    PAYLOAD_MESSAGES=$(jq -rc \
+    payload_messages=$(jq -rc \
       --rawfile prompt "$TEMP_PAYLOAD_USER" \
       --arg mime "$mime_type" \
       --arg mtype "$media_type" \
@@ -1811,25 +1842,42 @@ send_message() {
           {type: "text", text: $prompt},
           {type: $mtype, ($mtype): {url: ("data:" + $mime + ";base64," + $b64)}}
         ]
-      }]' <<<"$ALL_MESSAGES"
+      }]' <<<"$all_messages"
     )
     rm -f "$TEMP_BASE64_OUTPUT"
   else
     printf '%s' "$user_content" > "$TEMP_PAYLOAD_USER"
-    PAYLOAD_MESSAGES=$(jq -rc --rawfile user "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $user}]' <<<"$ALL_MESSAGES" 2>/dev/null)
+    payload_messages=$(jq -rc --rawfile user "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $user}]' <<<"$all_messages" 2>/dev/null)
   fi
 
   # Write generated system prompt to temporary file to avoid reaching arg limit of 'jq'
   printf "%s" "$dynamic_system" > "$TEMP_PAYLOAD_SYSTEM"
-  PAYLOAD_MESSAGES=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$PAYLOAD_MESSAGES" 2>/dev/null)
+  payload_messages=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$payload_messages" 2>/dev/null)
 
-  # Append raw user prompt to persistent history (ALL_MESSAGES) to keep it clean and lightweight
+  # Action ledger (2026-12-16): what was really executed, as a block at the top of
+  # the human message, before its [AUTH] line. Wire only, never persisted (the
+  # history keeps the bare prompt). Not a separate message: a system message after
+  # the first one, or two user messages in a row, are refused by many chat
+  # templates (Qwen3.x, Mistral: 400). In the last message, the cached prefix
+  # (system prompt + history) is kept. Media turns: one more text part, first.
+  local ledger_text ledger_payload
+  ledger_text=$(ledger_render)
+  if [[ -n $ledger_text ]]; then
+    printf '%s' "$ledger_text" > "$TEMP_PAYLOAD_SYSTEM"
+    ledger_payload=$(jq -rc --rawfile led "$TEMP_PAYLOAD_SYSTEM" '
+      .[-1].content |= (if type == "array" then [{type: "text", text: $led}] + .
+                        else $led + "\n\n---\n\n" + . end)' <<<"$payload_messages" 2>/dev/null)
+    [[ -n $ledger_payload ]] && payload_messages="$ledger_payload"
+  fi
+  ledger_record_turn
+
+  # Append raw user prompt to persistent history (all_messages) to keep it clean and lightweight
   # E2BIG (2026-09-12): --rawfile, not --arg — the prompt can be an entire attached file.
   printf '%s' "$prompt" > "$TEMP_PAYLOAD_USER"
-  ALL_MESSAGES=$(jq -rc --rawfile prompt "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $prompt}]' <<<"$ALL_MESSAGES" 2>/dev/null)
+  all_messages=$(jq -rc --rawfile prompt "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $prompt}]' <<<"$all_messages" 2>/dev/null)
 
   # Ensure data writing consistency
-  persist_history "$ALL_MESSAGES" "$messages_path"
+  persist_history "$all_messages" "$MESSAGES_FILE"
 
   # New status message display code
   if [[ $BACKEND == "ollama" ]]; then
@@ -1842,7 +1890,7 @@ send_message() {
   log "\n${CLR_B_CYAN}${ICON_SEND} Sending query to ${target_desc}...${ANSI_RESET}"
 
   # Call the unified inference loop
-  run_inference_loop "$active_model" "$PAYLOAD_MESSAGES" "all" "true" "stdout" "true" "" "$ALL_MESSAGES" "$start_time"
+  run_inference_loop "$active_model" "$payload_messages" "all" "true" "stdout" "true" "" "$all_messages" "$start_time"
 
   # Restore original provider if a vision fallback was used
   restore_temp_state
@@ -1946,7 +1994,8 @@ run_one_shot_pipeline() {
   local start_time=$SECONDS
   local backend_upper ; backend_upper=$(to_upper "$BACKEND")
   local provider_upper ; provider_upper=$(to_upper "$PROVIDER")
-  local RETURNED_CODE ARCHITECT_PLAN CODER_JUDGMENT INTENT CONTEXT_DATA
+  local architect_plan coder_judgement simple_prompt compare_prompt
+  local returned_code intent context_data
 
   set_console_title "${SCRIPT_FILE}: Pipeline Mode."
   log_section "PIPELINE MODE ACTIVATED"
@@ -1959,33 +2008,33 @@ run_one_shot_pipeline() {
 
   # Context
   if [[ -n $INPUT_FILE2 && -r $INPUT_FILE && -r $INPUT_FILE2 ]]; then
-    CONTEXT_DATA="File A (${INPUT_FILE##*/}):\n\n\`\`\`\n$(<"$INPUT_FILE")\n\`\`\`\nFile B (${INPUT_FILE2##*/}):\n\n\`\`\`\n$(<"$INPUT_FILE2")\n\`\`\`\n"
+    context_data="File A (${INPUT_FILE##*/}):\n\n\`\`\`\n$(<"$INPUT_FILE")\n\`\`\`\nFile B (${INPUT_FILE2##*/}):\n\n\`\`\`\n$(<"$INPUT_FILE2")\n\`\`\`\n"
     log_info "Loaded File A  : ${CLR_B_WHITE}${INPUT_FILE##*/}${ANSI_RESET}"
     log_info "Loaded File B  : ${CLR_B_WHITE}${INPUT_FILE2##*/}${ANSI_RESET}"
   elif [[ -n $INPUT_FILE && -r $INPUT_FILE ]]; then
-    CONTEXT_DATA="File '${INPUT_FILE##*/}':\n\n\`\`\`\n$(<"$INPUT_FILE")\n\`\`\`\n"
+    context_data="File '${INPUT_FILE##*/}':\n\n\`\`\`\n$(<"$INPUT_FILE")\n\`\`\`\n"
     log_info "Loaded File    : ${CLR_B_WHITE}${INPUT_FILE##*/}${ANSI_RESET}"
   else
-    CONTEXT_DATA="**No file provided.**"
+    context_data="**No file provided.**"
     log_warn "No input files provided in session parameters."
   fi
 
   # Routing
   log_info "Analyzing intent of request..."
-  INTENT=$(route_request "$USER_PROMPT")
-  if [[ -z $INTENT ]]; then
+  intent=$(route_request "$USER_PROMPT")
+  if [[ -z $intent ]]; then
     error "Intent could not be detected."
   else
-    log_success "Detected request intent: ${CLR_B_YELLOW}${INTENT}${ANSI_RESET}"
+    log_success "Detected request intent: ${CLR_B_YELLOW}${intent}${ANSI_RESET}"
   fi
 
   # Route A: Question Mode
   local -i is_question=0
   local -i is_compare=0
   shopt -s nocasematch
-  if [[ $INTENT == question || $INTENT == explanation ]]; then
+  if [[ $intent == question || $intent == explanation ]]; then
     is_question=1
-  elif [[ $INTENT == compare ]]; then
+  elif [[ $intent == compare ]]; then
     is_compare=1
   fi
   shopt -u nocasematch
@@ -1993,7 +2042,7 @@ run_one_shot_pipeline() {
   local active_system ; active_system=$(get_system_prompt 2>/dev/null)
 
   if (( is_question == 1 )); then
-    SIMPLE_PROMPT="Question: ${USER_PROMPT}\n\nContext:\n${CONTEXT_DATA}"
+    simple_prompt="Question: ${USER_PROMPT}\n\nContext:\n${context_data}"
 
     if [[ $BACKEND == "ollama" ]]; then
       log_info "Question mode detected. Calling local Ollama model (${CLR_B_YELLOW}${CHAT_MODEL}${ANSI_RESET})..."
@@ -2003,20 +2052,20 @@ run_one_shot_pipeline() {
       log_info "Question mode detected. Calling cloud model (${CLR_B_YELLOW}${CHAT_MODEL}${ANSI_RESET})..."
     fi
     printf "%s" "$active_system" > "$TEMP_MEMORY_SYSTEM"
-    printf "%s" "$SIMPLE_PROMPT" > "$TEMP_MEMORY_USER"
-    ALL_MESSAGES=$(jq -rc -n \
+    printf "%s" "$simple_prompt" > "$TEMP_MEMORY_USER"
+    all_messages=$(jq -rc -n \
       --rawfile sys "$TEMP_MEMORY_SYSTEM" \
       --rawfile user "$TEMP_MEMORY_USER" \
       '[{role: "system", content: $sys}, {role: "user", content: $user}]'
     )
 
     # Call the unified inference loop
-    run_inference_loop "$CHAT_MODEL" "$ALL_MESSAGES" "all" "true" "stdout" "false" "" "$ALL_MESSAGES" "$start_time"
+    run_inference_loop "$CHAT_MODEL" "$all_messages" "all" "true" "stdout" "false" "" "$all_messages" "$start_time"
     exit $?   # End of Question Mode
 
   # Route B: Compare Mode
   elif (( is_compare == 1 )); then
-    COMPARE_PROMPT="${active_system}\n\nThe user wants to compare two files, show the main differences.\n\nContext:\n${CONTEXT_DATA}"
+    compare_prompt="${active_system}\n\nThe user wants to compare two files, show the main differences.\n\nContext:\n${context_data}"
 
     if [[ $BACKEND == "ollama" ]]; then
       log_info "Compare mode detected. Calling local Ollama model (${CLR_B_YELLOW}${CHAT_MODEL}${ANSI_RESET})... "
@@ -2025,11 +2074,11 @@ run_one_shot_pipeline() {
     else
       log_info "Compare mode detected. Calling cloud model (${CLR_B_YELLOW}${CHAT_MODEL}${ANSI_RESET})... "
     fi
-    printf "%s" "$COMPARE_PROMPT" > "$TEMP_MEMORY_SYSTEM"
+    printf "%s" "$compare_prompt" > "$TEMP_MEMORY_SYSTEM"
     printf "%s" "$USER_PROMPT" > "$TEMP_MEMORY_USER"
 
-    local JSON_PAYLOAD
-    JSON_PAYLOAD=$(jq -rc -n \
+    local json_payload
+    json_payload=$(jq -rc -n \
       --arg model "$CHAT_MODEL" \
       --rawfile system "$TEMP_MEMORY_SYSTEM" \
       --rawfile user "$TEMP_MEMORY_USER" \
@@ -2037,7 +2086,7 @@ run_one_shot_pipeline() {
     )
 
     # Call the unified inference loop
-    run_inference_loop "$CHAT_MODEL" "$JSON_PAYLOAD" "none" "true" "stdout" "false" "" "$JSON_PAYLOAD" "$start_time"
+    run_inference_loop "$CHAT_MODEL" "$json_payload" "none" "true" "stdout" "false" "" "$json_payload" "$start_time"
     exit $?   # End of Compare Mode
 
   # Route C: Task Mode
@@ -2076,13 +2125,13 @@ run_one_shot_pipeline() {
             arch_user+="No file was provided as context.\n"
           fi
 
-          local ARCHITECT_PLAN ; ARCHITECT_PLAN=$(call_task_agent "architect" "$arch_sys" "$arch_user" "Architecting the changes" "readonly" "true")
+          architect_plan=$(call_task_agent "architect" "$arch_sys" "$arch_user" "Architecting the changes" "readonly" "true")
 
           # Act only if plan is generated
-          if [[ -n $ARCHITECT_PLAN && ! $ARCHITECT_PLAN == "null" ]]; then
+          if [[ -n $architect_plan && ! $architect_plan == "null" ]]; then
             log ; show_ai_header
             echo "### Architectural Action Plan:"
-            echo "$ARCHITECT_PLAN" | render_markdown
+            echo "$architect_plan" | render_markdown
             log
 
             # Step 2: Coder Implementation
@@ -2102,9 +2151,9 @@ run_one_shot_pipeline() {
               coder_user+="--- END FILE ---\n\n"
             fi
             coder_user+="Architect Plan:\n"
-            coder_user+="${ARCHITECT_PLAN}"
+            coder_user+="${architect_plan}"
 
-            local RETURNED_CODE ; RETURNED_CODE=$(call_task_agent "coder" "$coder_sys" "$coder_user" "Implementing changes" "none" "true")
+            returned_code=$(call_task_agent "coder" "$coder_sys" "$coder_user" "Implementing changes" "none" "true")
 
             # Step 3: Judge Verification
             local judge_sys="${active_system}\n\nYou are an expert Quality Assurance and Code Inspector.\n"
@@ -2121,15 +2170,15 @@ run_one_shot_pipeline() {
             fi
             judge_user+="Updated file content (to be inspected):\n"
             judge_user+="--- BEGIN FILE ---\n"
-            judge_user+="${RETURNED_CODE}\n"
+            judge_user+="${returned_code}\n"
             judge_user+="--- END FILE ---\n\n"
             judge_user+="User request: ${USER_PROMPT}"
 
-            local CODER_JUDGMENT ; CODER_JUDGMENT=$(call_task_agent "judge" "$judge_sys" "$judge_user" "Evaluating changes" "none" "true")
+            coder_judgement=$(call_task_agent "judge" "$judge_sys" "$judge_user" "Evaluating changes" "none" "true")
 
             log ; show_ai_header
             echo "### QA Inspection & Verdict:"
-            echo "$CODER_JUDGMENT" | render_markdown
+            echo "$coder_judgement" | render_markdown
             log
           else
             error "No plan generated by the Architect, nothing has been changed."
@@ -2153,14 +2202,14 @@ run_one_shot_pipeline() {
             simple_user+="$(<"$INPUT_FILE")\n"
             simple_user+="--- END FILE ---"
           else
-            simple_user+="No file was provided as context. Create/modify the code as requested. Here is the context metadata:\n${CONTEXT_DATA}"
+            simple_user+="No file was provided as context. Create/modify the code as requested. Here is the context metadata:\n${context_data}"
           fi
 
-          local RETURNED_CODE ; RETURNED_CODE=$(call_task_agent "coder" "$simple_sys" "$simple_user" "Coding modifications" "all" "true")
+          returned_code=$(call_task_agent "coder" "$simple_sys" "$simple_user" "Coding modifications" "all" "true")
         fi
 
         # Securely write/output results
-        if [[ -n $RETURNED_CODE && ! $RETURNED_CODE == "null" ]]; then
+        if [[ -n $returned_code && ! $returned_code == "null" ]]; then
           if [[ -n $INPUT_FILE && -r $INPUT_FILE ]]; then
             local new_file
             if [[ "$INPUT_FILE" == *"/"* ]]; then
@@ -2178,12 +2227,12 @@ run_one_shot_pipeline() {
                 new_file="${INPUT_FILE}.new"
               fi
             fi
-            echo "$RETURNED_CODE" > "$new_file"
+            echo "$returned_code" > "$new_file"
             log_success "Modified code successfully generated and saved to: ${CLR_B_GREEN}${new_file}${ANSI_RESET}"
           else
             log_info "No input file provided. Displaying generated code below:"
             show_ai_header
-            echo "$RETURNED_CODE"
+            echo "$returned_code"
           fi
         else
           log_warn "Warning: The generated code was empty."
@@ -2197,7 +2246,6 @@ run_one_shot_pipeline() {
 }
 
 run_agent() {
-  local jarnet_bin="$NET_HANDLER"
   local wait_time=10                  # Waiting time before running the watch loop in seconds
   local poll_interval=3               # Watch poll interval in seconds
   local consolidation_interval=1800   # Consolidate memory every 30 minutes
@@ -2252,8 +2300,8 @@ run_agent() {
     # -------------------------------------------------------------------------
     # Task A: Watching for messages coming from JarNet
     # -------------------------------------------------------------------------
-    if [[ -x "$jarnet_bin" ]]; then
-      local inbox_json ; inbox_json=$("$jarnet_bin" check 2>/dev/null)
+    if [[ -x "$NET_HANDLER" ]]; then
+      local inbox_json ; inbox_json=$("$NET_HANDLER" check 2>/dev/null)
       local new_count ; new_count=$(jq -r '.new // 0' <<< "$inbox_json" 2>/dev/null)
 
       if (( new_count > 0 )); then
@@ -2313,7 +2361,7 @@ run_agent() {
               log_step "Sending response to [${CLR_B_CYAN}${peer_from}${ANSI_RESET}] (SID: ${peer_sid:-none}):"
               echo -e "${CLR_DIM}> ${clean_reply}${ANSI_RESET}\n"
               local reply_out reply_rc=0
-              reply_out=$("$jarnet_bin" reply "$peer_sid" "$peer_from" "$clean_reply" "$peer_ts") || reply_rc=$?
+              reply_out=$("$NET_HANDLER" reply "$peer_sid" "$peer_from" "$clean_reply" "$peer_ts") || reply_rc=$?
               if (( reply_rc == 0 )); then
                 log_success "Response sent to ${peer_from} (re: ${peer_ts})."
               else
@@ -2347,11 +2395,11 @@ run_agent() {
 
 print_help() {
   # Get all supported providers
-  local ALL_PROVIDERS ; ALL_PROVIDERS=$(get_all_providers)
+  local all_providers ; all_providers=$(get_all_providers)
 
   # Format providers list cleanly wrapped to terminal width (with 2 spaces indent)
-  local FOLD_WIDTH ; FOLD_WIDTH=$(($(get_term_width) > 80 ? 76 : $(get_term_width) - 6))
-  local PROVIDERS_LIST ; PROVIDERS_LIST=$(echo "$ALL_PROVIDERS" | fold -s -w "$FOLD_WIDTH" | sed -e 's/[[:space:]]*$//' -e 's/^/  /')
+  local fold_width ; fold_width=$(($(get_term_width) > 80 ? 76 : $(get_term_width) - 6))
+  local providers_list ; providers_list=$(echo "$all_providers" | fold -s -w "$fold_width" | sed -e 's/[[:space:]]*$//' -e 's/^/  /')
 
   show_banner
   cat <<EOF
@@ -2359,7 +2407,7 @@ ${ANSI_BOLD}${CLR_B_CYAN}USAGE:${ANSI_RESET}
   $SCRIPT_FILE [options] [commands] [prompt] [file1] [file2]
 
 ${ANSI_BOLD}${CLR_B_YELLOW}SUPPORTED PROVIDERS:${ANSI_RESET}
-${CLR_B_WHITE}${PROVIDERS_LIST}${ANSI_RESET}
+${CLR_B_WHITE}${providers_list}${ANSI_RESET}
 
 ${ANSI_BOLD}${CLR_B_YELLOW}OPTIONS / FLAGS:${ANSI_RESET}
   ${CLR_B_GREEN}-h, --help${ANSI_RESET}                 Show this help screen and exit

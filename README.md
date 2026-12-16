@@ -143,7 +143,7 @@ paru -Syu git curl jq sed tor glow figlet openssl websocat htmlq socat ffmpeg pe
 brew install git curl jq glow tor htmlq openssl websocat figlet socat ffmpeg exiftool chafa file
 
 # Termux
-pkg install git curl jq sed figlet openssl openssl-tool android-tools tor socat ffmpeg exiftool chafa file termux-api websocat
+pkg install git curl jq sed figlet openssl openssl-tool android-tools nmap tor socat ffmpeg exiftool chafa file termux-api websocat
 ```
 
 `htmlq` is required. If your package manager doesn't have it:

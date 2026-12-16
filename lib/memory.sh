@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -197,11 +197,11 @@ clear_memory() {
     rm -rf "${DATA_STORE}/memory"/*
     log_success "Long-term memory folder successfully wiped."
   elif [[ $USER_CHOICE == 2 ]]; then
-    rm -f "${DATA_STORE}/messages.json"
+    rm -f "$MESSAGES_FILE"
     log_success "Active chat history successfully wiped."
   elif [[ $USER_CHOICE == 3 ]]; then
     rm -rf "${DATA_STORE}/memory"/*
-    rm -f "${DATA_STORE}/messages.json"
+    rm -f "$MESSAGES_FILE"
     log_success "All memory and chat logs successfully wiped."
   elif [[ $USER_CHOICE == 4 ]]; then
     return 0
@@ -214,9 +214,8 @@ clear_memory() {
 consolidate_memory() {
   local start_time=$SECONDS
   local dynamic_system
-  local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
-  local PAYLOAD_MESSAGES
-  local ALL_MESSAGES="[]"
+  local payload_messages
+  local all_messages="[]"
   local errors=0
   local output="silent"
 
@@ -225,8 +224,8 @@ consolidate_memory() {
   [[ $DEBUG == true ]] && output="stdout"
 
   # Normalize on load: a poisoned history must never reach the wire (see normalize_history)
-  [[ -r $messages_path ]] && ALL_MESSAGES=$(normalize_history "$(<"$messages_path")")
-  [[ -z $ALL_MESSAGES ]] && ALL_MESSAGES="[]"
+  [[ -r $MESSAGES_FILE ]] && all_messages=$(normalize_history "$(<"$MESSAGES_FILE")")
+  [[ -z $all_messages ]] && all_messages="[]"
 
   # Define memory consolidation prompt
   local alert_msg="[SYSTEM ALERT: CONSOLIDATION HEARTBEAT]
@@ -237,26 +236,26 @@ You have absolute freedom over how you organize your memory folder. Use Markdown
 Take as many tool calls as you need. When you are fully done organizing and saving your cognitive state to your memory folder, respond with EXACTLY this keyword: [CONSOLIDATION_COMPLETE]"
 
   # Append the consolidation request as a user role
-  ALL_MESSAGES=$(jq -rc --arg alert "$alert_msg" '. + [{role: "user", content: $alert}]' <<<"$ALL_MESSAGES" 2>/dev/null)
+  all_messages=$(jq -rc --arg alert "$alert_msg" '. + [{role: "user", content: $alert}]' <<<"$all_messages" 2>/dev/null)
 
   # Prepend the system instruction with bootstrapped memory
   dynamic_system=$(get_system_prompt 2>/dev/null)
 
   # Write generated system prompt to temporary file to avoid reaching arg limit of 'jq'
   printf "%s" "$dynamic_system" > "$TEMP_PAYLOAD_SYSTEM"
-  PAYLOAD_MESSAGES=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$ALL_MESSAGES" 2>/dev/null)
+  payload_messages=$(jq -rc --rawfile sys "$TEMP_PAYLOAD_SYSTEM" '[{role: "system", content: $sys}] + .' <<<"$all_messages" 2>/dev/null)
 
   # Call the unified inference loop
-  run_inference_loop "$CHAT_MODEL" "$PAYLOAD_MESSAGES" "all" "true" "$output" "false" "[CONSOLIDATION_COMPLETE]" "$ALL_MESSAGES" "$start_time" || errors=1
+  run_inference_loop "$CHAT_MODEL" "$payload_messages" "all" "true" "$output" "false" "[CONSOLIDATION_COMPLETE]" "$all_messages" "$start_time" || errors=1
 
   # Prune main context: Keep only the system prompt + last 2 turns of the original conversation
   if [[ $errors -eq 0 ]]; then
     log ; log_brain "Pruning active messages log to release token pressure..."
-    if [[ -r $messages_path ]]; then
-      jq -rc '([.[].role] | reverse | index("user")) as $ri | if $ri then .[length - $ri - 1:] else [] end' "$messages_path" > "${messages_path}.tmp" 2>/dev/null || echo "[]" > "${messages_path}.tmp"
-      mv -f "${messages_path}.tmp" "$messages_path"
+    if [[ -r $MESSAGES_FILE ]]; then
+      jq -rc '([.[].role] | reverse | index("user")) as $ri | if $ri then .[length - $ri - 1:] else [] end' "$MESSAGES_FILE" > "${MESSAGES_FILE}.tmp" 2>/dev/null || echo "[]" > "${MESSAGES_FILE}.tmp"
+      mv -f "${MESSAGES_FILE}.tmp" "$MESSAGES_FILE"
     else
-      echo "[]" > "$messages_path"
+      echo "[]" > "$MESSAGES_FILE"
     fi
     log_success "Main conversation context successfully refreshed!"
   else
@@ -266,10 +265,9 @@ Take as many tool calls as you need. When you are fully done organizing and savi
 
 check_and_trigger_heartbeat() {
   local forced="${1:-false}"
-  local messages_path="${DATA_STORE}/${MESSAGES_FILE}"
   local messages_count=0
-  if [[ -r $messages_path ]]; then
-    messages_count=$(jq -rc 'map(select(.role == "user")) | length' "$messages_path" 2>/dev/null || echo 0)
+  if [[ -r $MESSAGES_FILE ]]; then
+    messages_count=$(jq -rc 'map(select(.role == "user")) | length' "$MESSAGES_FILE" 2>/dev/null || echo 0)
   fi
 
   if [[ $forced == "true" ]] || (( messages_count >= HEARTBEAT_THRESHOLD )); then

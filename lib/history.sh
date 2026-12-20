@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -188,7 +188,7 @@ ledger_record_action() {
   jq -Rsc --arg time "$(get_datetime)" --arg tool "$1" --argjson rc "${2:-0}" --argjson empty "${3:-false}" '
     . as $raw | (try fromjson catch $raw) as $a
     | (if ($a | type) == "object"
-       then ($a.path // $a.file_path // $a.cmd // $a.command // $a.url // $a.query // $a.prompt // $a.operation // $a)
+       then ($a.path // $a.cmd // $a.command // $a.url // $a.query // $a.prompt // $a.operation // $a)
        else $a end) as $t
     | { type: "action", time: $time, tool: $tool,
         target: (($t | if type == "string" then . else tostring end) | gsub("[\\r\\n\\t]+"; " ") | .[0:160]),

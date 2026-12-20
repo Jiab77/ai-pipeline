@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.0.0
+# Version: 1.0.1
 #
 # Contract:
 #   _timeout <seconds> <command> [args...]
@@ -39,15 +39,6 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     printf 'timeout.sh: library must be SOURCED, not executed (source %s)\n' "${BASH_SOURCE[0]}" >&2
     exit 1
 fi
-
-# Fallback dependencies (available on Termux / macOS / Linux)
-for _timeout_dep in mktemp sleep rm; do
-    if ! command -v "$_timeout_dep" >/dev/null 2>&1; then
-        printf 'timeout.sh: missing dependency: %s\n' "$_timeout_dep" >&2
-        return 1
-    fi
-done
-unset _timeout_dep
 
 TIMEOUT_SH_LOADED=1
 

@@ -20,6 +20,7 @@ AI Pipeline (Repository Root)
     ├── web-fetch.sh        # Fast, headless static scraper & Markdown extractor via Tor
     ├── web-browse.sh       # Stateless Chrome DevTools Protocol (CDP) WebSocket browser automation
     ├── showcast.sh         # Terminal cast and visualization helper
+    ├── vercel-free-update.sh # Refreshes the vercel_free provider model list (config/vercel-free-models.json)
     └── README.md           # This documentation
 ```
 
@@ -52,6 +53,13 @@ A lightweight static fetcher using `curl` and `htmlq` (or precompiled binary) to
 A fast, headless browser controller operating via Chrome DevTools Protocol (CDP) through `websocat`.
 * **Stateless One-Shot Model**: Instead of heavy frameworks (Puppeteer/Playwright), opens an ephemeral WebSocket connection per command, transmits a single JSON-RPC packet, extracts the DOM/screenshot, and disconnects immediately.
 * **Hermetic Process Binding**: Chrome/Chromium is bound to the local Tor proxy at startup, preventing clearnet IP leaks.
+
+### 3. `vercel-free-update.sh` (`vercel_free` P rovider Model List)
+The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the monthly free credit covers; only the web models page does ("Free Credit" filter). This script reads that page with `web-browse.sh` and writes the model ids to `config/vercel-free-models.json`.
+* **Readers**: `get_provider_models` in `core.sh` keeps only the listed models for `vercel_free` (routing and `/models`); the v3 engines narrow their catalogue with the same file (`values_file` in `config/providers.v3.json`). No list means no `vercel_free` model.
+* **Safe refresh**: the current list is kept when the filter is not applied, a row lacks the free credit mark, the page was not read to the end, no model was found, or the new list is less than half of the current one (`--force` accepts it).
+* **Usage**: `tools/vercel-free-update.sh [--no-tor] [--force] [--dry-run]` (about 3 minutes).
+* **Note**: Chromium creates its socket under `$TMPDIR`; a socket path is limited to 107 characters, so a very long `TMPDIR` prevents the browser from starting.
 
 ---
 

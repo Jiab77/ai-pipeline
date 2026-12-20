@@ -47,3 +47,5 @@ xai          t2i  0  -- --dry-run
 xai          i2i  0  -- --dry-run
 xai          t2v  0  -- --dry-run
 xai          i2v  0  -- --dry-run
+mistral      tts  0  -- --dry-run
+mistral      stt  0  -- --dry-run

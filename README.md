@@ -267,6 +267,8 @@ QUANTIZATION="q6_k"
 
 Rule of thumb: about 1 GB of RAM per billion parameters at q4.
 
+Every script that loads `core.sh` reads the `.conf` file named after itself in `config/`: `tools.sh` reads `config/tools.conf`, and an engine run on its own, such as `engines/voice.v3.sh`, reads `config/voice.v3.conf`. `AI_NAME` is also passed on to the scripts the CLI starts.
+
 <details>
 <summary><b>All settings</b></summary>
 

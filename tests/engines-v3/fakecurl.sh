@@ -75,6 +75,9 @@ curl() {
   esac
 
   case $url in
+    */speech-json)
+      jq -n --arg a "$(base64 < "$fx/tone.mp3" | tr -d '\n')" '{audio_data: $a}' > "$out"
+    ;;
     */audio/speech|*speech-model*|*/v1/tts*)
       if [[ $url == *speech-model* ]]; then
         jq -n --arg a "$(base64 < "$fx/tone.mp3" | tr -d '\n')" '{audio: $a}' > "$out"

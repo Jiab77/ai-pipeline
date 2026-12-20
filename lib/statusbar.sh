@@ -230,8 +230,8 @@ statusbar_stop() {
 
 # Start the bar. SILENT DEGRADE: any precondition failure returns non-zero
 # WITHOUT touching the terminal — the caller decides what to display.
-# NOTE: never call load_tor_config() before checking the torrc ourselves:
-# its error() handler EXITS the whole pipeline (core.sh l.324).
+# NOTE: the torrc is checked here, before load_tor_config() (lib/clients.sh):
+# it only returns 1 on an unreadable torrc, the silent degrade stays explicit.
 statusbar_start() {
   statusbar_stop                      # single instance guard (animate.sh pattern)
   [[ -t 0 && -t 1 ]] || return 1      # interactive TTY only

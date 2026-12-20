@@ -104,5 +104,32 @@ api_call_type_completions "$step2" "http://127.0.0.1:9" >/dev/null 2>&1
 check "step 2 request carries the step 1 reasoning" "$(jq -r '.messages[1].reasoning_content' "${OUT}/body.json")" "Read the file, then check the time."
 check "step 2 request keeps tool results paired" "$(jq -c '[.messages[2:][].tool_call_id]' "${OUT}/body.json")" '["call_00","call_01"]'
 
+printf -- '-- 4. mistral: strict fields, reasoning_effort, content chunks --\n'
+BACKEND=external
+mistral_send() {
+  PROVIDER=mistral REASONING_EFFORT=$2
+  : > "${OUT}/body.json"
+  api_call_type_completions "$(jq -c --arg m "$1" --argjson e "$3" '.model = $m | .reasoning = {enabled: $e}' <<<"$REQ")" "http://127.0.0.1:9" >/dev/null 2>&1
+  jq -c '{reasoning, reasoning_effort} | with_entries(select(.value != null))' "${OUT}/body.json" 2>/dev/null || printf 'no body'
+}
+check "large 4: reasoning dropped, effort sent"     "$(mistral_send mistral-large-4 medium true)" '{"reasoning_effort":"medium"}'
+check "large 4: 'none' becomes its lowest level"    "$(mistral_send mistral-large-latest none true)" '{"reasoning_effort":"low"}'
+check "small 4: 'none' sent as is"                  "$(mistral_send mistral-small-latest none true)" '{"reasoning_effort":"none"}'
+check "medium 3.5: 'max' becomes high"              "$(mistral_send mistral-medium-3-5 max true)" '{"reasoning_effort":"high"}'
+check "reasoning disabled: no reasoning field at all" "$(mistral_send mistral-large-4 high false)" '{}'
+check "model without effort: no reasoning field"    "$(mistral_send codestral-latest high true)" '{}'
+
+PROVIDER=mistral REASONING_EFFORT=high
+RES_CHUNKS='{"choices":[{"message":{"role":"assistant","content":[{"type":"thinking","thinking":[{"type":"text","text":"Plan it."}]},{"type":"text","text":"Bonjour Jo"}]}}]}'
+handle_response "$RES_CHUNKS"
+check "chunks: displayed text"       "$content" 'Bonjour Jo'
+check "chunks: displayed reasoning"  "$reasoning" 'Plan it.'
+check "chunks: persisted as text"    "$(jq -c '.content' <<<"$history_assistant_msg")" '"Bonjour Jo"'
+check "chunks: wire keeps the chunks" "$(jq -c '[.content[].type]' <<<"$assistant_msg")" '["thinking","text"]'
+RES_CHUNKS_TOOLS='{"choices":[{"message":{"role":"assistant","content":[{"type":"thinking","thinking":[{"type":"text","text":"Need a."}]}],"tool_calls":[{"id":"D681PevKs","type":"function","function":{"name":"a","arguments":"{}"}}]}}]}'
+handle_response "$RES_CHUNKS_TOOLS"
+check "chunks + tools: persisted content is null" "$(jq -c '.content' <<<"$history_assistant_msg")" 'null'
+check "chunks + tools: wire keeps the thinking"   "$(jq -c '[.content[].type]' <<<"$assistant_msg")" '["thinking"]'
+
 printf -- '-- %s passed, %s failed --\n' "$PASS" "$FAIL"
 (( FAIL == 0 ))

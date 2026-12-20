@@ -561,7 +561,7 @@ generate_speech() (
   fi
   VOICE_V2_PROVIDER="${VOICE_V2_PROVIDER:-${PROVIDER:-}}"
 
-  text="${text:-Hello, this is Jarvis.}"
+  text="${text:-Hello, this is $AI_NAME.}"
   # Checked before resolution: an oversized text must never cost a call.
   (( ${#text} <= VOICE_V2_MAX_TEXT )) || {
     voice_v2_error "Text exceeds the ${VOICE_V2_MAX_TEXT}-character cap."

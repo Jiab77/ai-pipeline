@@ -1,4 +1,4 @@
-# Multi-stage / Production image for Jarvis (AI Pipeline) v1.9.4
+# Multi-stage / Production image for the project (AI Pipeline) v1.9.4
 FROM debian:stable-slim
 
 ENV DEBIAN_FRONTEND=noninteractive

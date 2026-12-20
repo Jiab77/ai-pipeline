@@ -4,7 +4,7 @@ Reusable, source-only Bash libraries shared by the AI Pipeline. They provide pri
 
 The libraries come in two families:
 
-- **Portable standalone libs** — zero coupling with `core.sh` internals, safe to source from any Bash script (Base64, Base82, Nightmare, SHA-256, Timeout, Animate).
+- **Portable standalone libs** — zero coupling with `core.sh` internals, safe to source from any Bash script (Base64, Base82, Nightmare, SHA-256, Timeout, Clients, Animate).
 - **Pipeline core libs** — extracted from `core.sh` during the 2.0.0 refactor (2026-11-19). They are the modular anatomy of the pipeline: UI, device tag, key management, Tor, JarNet, media, memory, history, backend transport, and external app launching.
 
 | File | Family | Role |
@@ -17,9 +17,10 @@ The libraries come in two families:
 | [`base82.sh`](base82.sh) | Portable | Stream-first form obfuscation on top of Base64. |
 | [`sha256.sh`](sha256.sh) | Portable | SHA-256 streaming, backend probed (see [Security](#security-and-data-handling)). |
 | [`timeout.sh`](timeout.sh) | Portable | Bounded command execution (see [Timeout semantics](#timeout-semantics)). |
+| [`clients.sh`](clients.sh) | Portable | Tor proxy endpoints for each client, from `config/torrc`: `TOR_PROXY` (curl, socks5h), `TOR_PROXY_BROWSER` (Chromium, desktop and Android, socks5). |
 | [`tag.sh`](tag.sh) | Core | Experimental Anti-XPIA layer: per-session device tag and output redaction. |
 | [`keychest.sh`](keychest.sh) | Core | Key chest management: master key handling, keyring, encrypted provider keys, interactive setup. |
-| [`tor.sh`](tor.sh) | Core | Tor routing helpers: config loading, detection, detached startup, reachability checks, service lifecycle. |
+| [`tor.sh`](tor.sh) | Core | Tor routing helpers: detection, detached startup, reachability checks, service lifecycle (the config is loaded by `clients.sh`). |
 | [`jarnet.sh`](jarnet.sh) | Core | JarNet P2P network helpers (`jarnet_start`). |
 | [`media.sh`](media.sh) | Core | Media helpers: MIME detection (`get_mime_type`), type probes (`is_image_file`, `is_video_file`, `is_audio_file`), Base64 payload (`media_to_b64`), and `analyze_media`. |
 | [`memory.sh`](memory.sh) | Core | LLM memory management: self-architecture generation, memory bootstrapping, index scanning, consolidation, and heartbeat triggering. |
@@ -45,6 +46,7 @@ source lib/nightmare.sh
 source lib/animate.sh
 source lib/sha256.sh
 source lib/timeout.sh
+source lib/clients.sh
 ```
 
 Within the pipeline, required libraries are loaded through `load_libs()` in `core.sh`, driven by the `LIB_DEPS` array — the living contract of the pipeline:
@@ -60,6 +62,7 @@ LIB_DEPS=(              # Orders matter!
   "timeout"             # Timeout helper
   "tag"                 # Device tag
   "keychest"            # Key chest management
+  "clients"             # Tor proxy endpoints for each client
   "tor"                 # Tor routing helpers
   "jarnet"              # JarNet helpers
   "media"               # media helpers
@@ -92,6 +95,7 @@ Portable standalone libs:
 | Hexadecimal stage | — | `nm_hex_enc_stream`, `nm_hex_dec_stream` | — |
 | SHA-256 | — | `_sha256sum` | — |
 | Timeout | — | — | `_timeout` |
+| Clients | — | — | `load_tor_config` |
 
 Pipeline core libs (selection of the most relevant entry points — read the module for the full list):
 
@@ -101,7 +105,7 @@ Pipeline core libs (selection of the most relevant entry points — read the mod
 | UI | `set_term_width`, `get_term_width`, `draw_line`, `draw_header`, `draw_symmetric_header`, `create_link`, `show_banner`, `render_markdown` |
 | Tag | `compute_device_tag`, `set_auth_tag`, `strip_tag_from_display` |
 | Keychest | `read_master_key`, `init_key_chest`, `migrate_key_chest`, `has_provider_key`, `encrypt_provider_key`, `decrypt_provider_key`, `load_provider_key`, `manage_keys` |
-| Tor | `load_tor_config`, `detect_tor`, `wait_for_tor`, `check_tor`, `handle_tor`, `start_tor_detached`, `kill_tor_svc` |
+| Tor | `detect_tor`, `wait_for_tor`, `check_tor`, `handle_tor`, `start_tor_detached`, `kill_tor_svc` |
 | JarNet | `jarnet_start` |
 | Media | `get_mime_type`, `is_image_file`, `is_video_file`, `is_audio_file`, `media_to_b64`, `analyze_media` |
 | Memory | `generate_self_architecture`, `get_memory_structure`, `bootstrap_memory`, `index_dir`, `clear_memory`, `consolidate_memory`, `check_and_trigger_heartbeat` |

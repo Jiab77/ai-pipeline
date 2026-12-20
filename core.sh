@@ -106,6 +106,7 @@ WEB_SERVER="${AIDE_ROOT}/web/server.php"
 SCRIPT_CONFIG="${CONFIG_DIR}/${SCRIPT_NAME}.conf"
 MODELS_CONFIG="${CONFIG_DIR}/models.json"
 LUMO_TOOLS="${CONFIG_DIR}/tools-lumo.json"
+VERCEL_FREE_MODELS="${CONFIG_DIR}/vercel-free-models.json"
 PROVIDERS_CONFIG="${PROVIDERS_CONFIG:-${CONFIG_DIR}/providers${ENGINE_VERSION}.json}"
 STATE_FILE="${CONFIG_DIR}/state.json"
 MESSAGES_FILE="${DATA_STORE}/messages.json"
@@ -120,6 +121,7 @@ LIB_DEPS=(              # Orders matter!
   "timeout"             # Timeout helper
   "tag"                 # Device tag
   "keychest"            # Key chest management
+  "clients"             # Tor proxy endpoints for each client
   "tor"                 # Tor routing helpers
   "jarnet"              # JarNet helpers
   "media"               # media helpers
@@ -1157,7 +1159,9 @@ get_provider_models() {
     return 1
   fi
 
-  # Provider-specific catalogue queries. Local jq filtering stays in tools.sh.
+  # Provider-specific catalogue queries. Per-operation jq filtering stays in
+  # tools.sh; availability filtering (models no operation may use) happens at
+  # the end of this function, so every caller gets the same list.
   case "$target_provider:$operation" in
     venice:all)                             url="${url}?type=all" ;;
     venice:chat|venice:vision|venice:i2t)   url="${url}?type=text" ;;
@@ -1199,8 +1203,23 @@ get_provider_models() {
 
   # Provider models
   if [[ $BACKEND == "external" && -n $url ]]; then
-    curl_wrapper "${curl_opts[@]}" "$url" \
-          -H "Content-Type: application/json" | jq -rc . 2>/dev/null
+    case "$target_provider" in
+      # The catalogue does not tell which models the monthly free credit
+      # covers: keep only the ones listed in VERCEL_FREE_MODELS, refreshed
+      # by tools/vercel-free-update.sh. No list, no models.
+      vercel_free)
+        if [[ ! -r $VERCEL_FREE_MODELS ]]; then
+          log_error "Missing free model list: $VERCEL_FREE_MODELS (run tools/vercel-free-update.sh)"
+          return 1
+        fi
+        curl_wrapper "${curl_opts[@]}" "$url" \
+              -H "Content-Type: application/json" | filter_listed_models "$VERCEL_FREE_MODELS"
+      ;;
+      *)
+        curl_wrapper "${curl_opts[@]}" "$url" \
+              -H "Content-Type: application/json" | jq -rc . 2>/dev/null
+      ;;
+    esac
   fi
 }
 
@@ -2702,6 +2721,9 @@ init_core() {
 # Export project root
 export AIDE_ROOT
 
+# Export defined AI name
+export AI_NAME
+
 # Resolve Segfault platform specific issue (took more than 8h to find out and solve)
 # Thanks Skyper for the indirect challenge to solve xD
 #
@@ -2726,7 +2748,7 @@ load_libs
 load_config_file
 
 # Load tor config
-load_tor_config
+load_tor_config || error "Missing Tor config file."
 
 # Set terminal dimensions
 set_term_width

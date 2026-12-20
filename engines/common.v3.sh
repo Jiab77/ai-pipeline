@@ -403,9 +403,11 @@ ev3_http() {
 # Records come from the root array or from .data; filters are plain data:
 # [{field: "a.b", values: [...]}], all must match; a list field matches when
 # it contains one of the values; a path step on a list maps over its items.
+# {field, values_file: "name.json"} takes its values from the .models list of
+# that file, next to the providers config; a missing or empty list is an error.
 ev3_catalogue() {
   local provider="$1"
-  local url source query auth raw rc
+  local url source query auth raw rc filters list file
 
   url=$(ev3_field catalogue.url)
   if [[ -z $url ]]; then
@@ -417,6 +419,18 @@ ev3_catalogue() {
   auth=$(ev3_field catalogue.auth)
   [[ $auth == false ]] || auth=true
 
+  filters=$(jq -c '.catalogue.filters // []' <<< "$EV3_BLOCK")
+  while IFS= read -r list; do
+    [[ -n $list ]] || continue
+    file="${PROVIDERS_CONFIG%/*}/$list"
+    if ! jq -e '(.models | type) == "array" and (.models | length) > 0' "$file" >/dev/null 2>&1; then
+      ev3_error "Unreadable or empty model list '$file' for '$provider'."
+      return 1
+    fi
+    filters=$(jq -c --arg n "$list" --slurpfile l "$file" \
+      'map(if .values_file == $n then {field, values: $l[0].models} else . end)' <<< "$filters")
+  done < <(jq -r '.[].values_file // empty' <<< "$filters")
+
   raw="$EV3_WORK/catalogue.raw"
   EV3_CATALOGUE_FILE="$EV3_WORK/catalogue.json"
   ev3_http "$provider" "${url}${query}" "$raw" "$auth"
@@ -427,7 +441,7 @@ ev3_catalogue() {
     *) ev3_error "Catalogue lookup failed for '$provider' (HTTP ${EV3_HTTP_CODE:-none}${EV3_HTTP_ERROR:+: $EV3_HTTP_ERROR})."; return 1 ;;
   esac
 
-  jq -c --argjson filters "$(jq -c '.catalogue.filters // []' <<< "$EV3_BLOCK")" '
+  jq -c --argjson filters "$filters" '
     # A path step on a list applies to every element: "a.type" on [{type: x}] -> [x].
     def at($f): reduce ($f | split("."))[] as $s (.;
       if type == "array" then (if ($s | test("^[0-9]+$")) then .[$s | tonumber] else map(.[$s]?) end)

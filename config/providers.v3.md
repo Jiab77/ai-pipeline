@@ -1,7 +1,7 @@
 # providers.v3.json — Schema & Protocol Reference
 
 > **Status:** implemented, awaiting human review. Read by `engines/*.v3.sh` when
-> `ENGINE_VERSION=.v3` (opt-in; the default stays `.v2`). `config/providers.v3.json` is
+> `ENGINE_VERSION=.v3`. `config/providers.v3.json` is
 > generated, then reviewed by hand; this file describes what the engines actually read.
 
 ## Principles
@@ -92,8 +92,8 @@ Paths: `voice.tts`, `voice.stt`, `image.t2i`, `image.i2i`, `video.t2v`, `video.i
 | `params` | object | Static extra body fields the provider requires, merged into the JSON body, e.g. `{"hide_watermark": true}`, `{"response_format": "b64_json"}` |
 | `limits` | object | `max_text` (TTS chars, default 4096), `max_prompt` (chars), `max_upload` (bytes). `max_request` is informational (not enforced) |
 | `variants_by`, `variants` | string, object | Per-model overrides (see below) |
-| `docs` | string | Most precise doc page for this block |
-| `note` | string | Free text for humans (known caveats, things to test) |
+| `docs` | string | Most precise doc page for this block: the source of its values and of its `note` |
+| `note` | string | Why a value is what it is, when neither the code nor the config says it. Read by people only (maintainers, auditors), never by the code: kept up to date, removed once the code or the config says it. Not a to-do list |
 
 ### `catalogue`
 
@@ -116,6 +116,11 @@ Paths: `voice.tts`, `voice.stt`, `image.t2i`, `image.i2i`, `video.t2v`, `video.i
   `values`, or — if that value is a list — **contains** one of them. A path step applied to
   a list maps over its items: `input_modalities.type` on `[{type:"text"},{type:"image"}]`
   gives `["text","image"]`.
+- `values_file` instead of `values`: the values are the `.models` list of that JSON file,
+  next to the providers config (`{ "field": "id", "values_file": "vercel-free-models.json" }`).
+  A missing or empty list is an error, never "no filter". Used when the catalogue cannot
+  tell the usable models apart: `vercel_free` (free credit models, refreshed by
+  `tools/vercel-free-update.sh`; `get_provider_models` in core.sh reads the same list).
 - Records come from the root array or `.data[]`; the id from `id` (or `modelId`).
 - Without `--model` and without `default`, the first matching record is used. Some
   protocols narrow that choice with their own metadata (see video).
@@ -185,6 +190,7 @@ Request → response, as implemented. Details come from the provider docs (2026-
 - `openai-speech` — JSON `{model, input, voice?, response_format?}` + `params` → raw audio.
 - `vercel-speech` — JSON `{text, outputFormat?}`, model in header `ai-model-id` → `{audio: <base64>}`.
 - `chat-audio` — chat/completions JSON `{model, modalities:["text","audio"], audio:{voice?, format}, messages:[system: prompts[gender], user: text]}` + `params` → `choices[0].message.audio.data` (base64; wrapped to WAV with `pcm` when headerless).
+- `mistral-speech` — JSON `{model, input, voice_id?, response_format?}` + `params` → `{audio_data: <base64>}`.
 - `xai-tts` — JSON `{text, language, voice_id?, output_format?}`, no `model` field → raw audio.
 
 ### STT
@@ -193,7 +199,7 @@ Request → response, as implemented. Details come from the provider docs (2026-
 - `vercel-transcription` — JSON `{audio:<base64>, mediaType}`, model in header → `{text}`.
 - `chat-input-audio` — chat/completions JSON `{model, messages:[system: prompt, user: [{type:"input_audio", input_audio:{data, format}}]]}` → `choices[0].message.content`.
 - `hf-binary` — `POST endpoint/<model>` raw audio bytes with its `Content-Type` → `{text}`.
-- `xai-stt` — multipart, `file` last, `model` optional → `{text}`.
+- `xai-stt` — multipart, `file` last, `model` optional → `{text}` (xai; mistral, whose documented fields have no `response_format`).
 - `async-transcription` — multipart submit → `{batch_id}`; poll `results/<id>`; then download `results/<id>/download` (Infomaniak).
 
 ### Local (no network, no key)

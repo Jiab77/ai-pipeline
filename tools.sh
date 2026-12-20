@@ -108,19 +108,6 @@ is_termux() {
   [[ -d "/data/data/com.termux" ]] && return 0
   return 1
 }
-load_tor_config() {
-  # Check Tor config
-  [[ ! -r $TOR_CONFIG ]] && die "Missing Tor config file."
-
-  # Parse and set Tor config
-  TOR_HOST="127.0.0.1"
-  TOR_PORT=$(grep -v "#" "$TOR_CONFIG" | grep -m1 "SOCKSPort" | cut -d' ' -f2)
-  # CTRL_PORT=$(grep -m1 "ControlPort" "$TOR_CONFIG" | cut -d' ' -f2)
-  TOR_PROXY="socks5h://${TOR_HOST}:${TOR_PORT}"
-  # TOR_PROXY_MOBILE="socks4a://${TOR_HOST}:${TOR_PORT}"
-  SOCKS_PROXY="socks5://${TOR_HOST}:${TOR_PORT}"
-  # TOR_LOG="/tmp/tor.log"
-}
 load_core() {
   # Load core
   # shellcheck source=/dev/null
@@ -157,6 +144,10 @@ load_engine() {
 # timeout portability — shared GNU/Bash implementation
 # shellcheck source=/dev/null
 source "${LIB_DIR}/timeout.sh" || die "Failed to load 'timeout' library."
+
+# Tor proxy endpoints for each client (curl, browser, mobile), from config/torrc
+# shellcheck source=/dev/null
+source "${LIB_DIR}/clients.sh" || die "Failed to load 'clients' library."
 
 # Pure Bash URL Decoder (Bash 3.2+ Compatible, 0 Subshells!)
 urldecode() {
@@ -751,6 +742,7 @@ web_search() {
   encoded_query=$(jq -nrc --arg q "$query" '$q | @uri')
 
   # Outbound curl options (socks5h proxy if Tor is active in backend, else direct)
+  # shellcheck disable=SC2153  # TOR_HOST is set by load_tor_config (lib/clients.sh)
   if _timeout 2 bash -c "</dev/tcp/${TOR_HOST}/${TOR_PORT}" &>/dev/null; then
     search_url="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion"
     curl_opts+=("-x" "$TOR_PROXY")
@@ -827,9 +819,11 @@ web_fetch() {
 
 # 11. Interact with and audit dynamic web pages WITHOUT Puppeteer
 web_browse() {
-  local proxy="$SOCKS_PROXY"
+  local proxy
   local proxy_val
   local updated_args
+
+  proxy="$TOR_PROXY_BROWSER"
 
   if [[ -n $FUNC_ARGS ]]; then
     {
@@ -1007,7 +1001,7 @@ create_video() {
 
 # 15. Read an image with vision (deliberate media analysis — image-to-text)
 #     Maps tool-call JSON args to analyze_media() (core.sh). Stateless fork:
-#     everything is resolved from DISK (state.json / providers.v2.json / keyring).
+#     everything is resolved from DISK (state.json / providers.json / keyring).
 #     NO anti-loop guard by design: reading generates nothing — a guard here
 #     would be dead code for an impossible case.
 #     OPSEC §6: only a named path, never a broad listing (every read is

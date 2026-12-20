@@ -60,7 +60,7 @@ The following list is a non-exhaustive historical snapshot, not a runtime suppor
 * `kimi-k3` / `kimi-k3.1-pro` / `kimi-k3.1-pro-highspeed`
 * `gpt-6-astra`, `gemini-3-8-flash`
 
-Several free models provided by [OpenRouter](https://openrouter.ai) have also been used.
+Several free models provided by [OpenRouter](https://openrouter.ai) and [Vercel](https://vercel.com/docs/ai-gateway) have also been used.
 
 The runtime availability of providers and models is a separate concern; refer to the current code and release documentation for the implemented behavior.
 
@@ -87,3 +87,5 @@ This document is itself an example of the collaboration between the human (Jiab7
 The human wrote the initial version, which was then reviewed by the AI. The AI was also asked to produce its own version for comparison and idea exchange.
 
 The final version combines both drafts and was validated by the human.
+
+> The name **Jarvis** can be changed by setting `AI_NAME` in `config/cli.conf` or `config/core.conf` if necessary.

@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.0.0
+# Version: 1.0.1
 #
 # Contract:
 #   b64e — Encode stdin as unwrapped Base64 on stdout.
@@ -25,15 +25,6 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     printf 'base64.sh: library must be SOURCED, not executed (source %s)\n' "${BASH_SOURCE[0]}" >&2
     exit 1
 fi
-
-# Hard dependencies (POSIX, present on Termux / macOS / Linux)
-for _b64_dep in base64 tr; do
-    if ! command -v "$_b64_dep" >/dev/null 2>&1; then
-        printf 'base64.sh: missing dependency: %s\n' "$_b64_dep" >&2
-        return 1
-    fi
-done
-unset _b64_dep
 
 BASE64_SH_LOADED=1
 

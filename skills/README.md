@@ -10,6 +10,7 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 
 | Skill | Domain | Description |
 | :--- | :--- | :--- |
+| [`browser-automation.md`](browser-automation.md) | Browser Automation | Driving a Chromium-based browser through the Chrome DevTools Protocol with native input events: actions, Tor and local routing, session persistence. |
 | [`desktop.md`](desktop.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
 | [`gimp.md`](gimp.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |
 | [`jarnet.md`](jarnet.md) | Sovereign Networking | Complete operational handbook for **JarNet**, an autonomous, decentralized Agent-to-Agent (A2A) protocol over Tor Onion Services. |

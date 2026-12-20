@@ -64,6 +64,9 @@ check "openrouter_free high"  "$(wire openrouter_free m high)"           '{"reas
 check "vercel high"           "$(wire vercel m high)"                    '{"reasoning":{"effort":"high"}}'
 check "venice high"           "$(wire venice m high)"                    '{"reasoning":{"effort":"high"}}'
 check "xai high"              "$(wire xai grok-4.7 high)"                '{"reasoning":{"effort":"high","summary":"auto"}}'
+check "mistral large 4 high"  "$(wire mistral mistral-large-4 high)"     '{"reasoning_effort":"high"}'
+check "mistral small 4 low -> high" "$(wire mistral mistral-small-latest low)" '{"reasoning_effort":"high"}'
+check "mistral codestral: nothing" "$(wire mistral codestral-latest high)" '{}'
 check "deepseek high"         "$(wire deepseek deepseek-flash high)"     '{"reasoning_effort":"high","thinking":{"type":"enabled"}}'
 check "kimi k3 high"          "$(wire kimi kimi-k3.1-pro high)"          '{"reasoning_effort":"high"}'
 check "kimi k2 high"          "$(wire kimi kimi-k2.6 high)"              '{"thinking":{"type":"enabled"}}'
@@ -107,6 +110,7 @@ check "zai glm-4.7 none -> thinking off"     "$(wire zai glm-4.7 none)"         
 check "deepseek reasoning off"    "$(wire deepseek deepseek-flash high false)" '{}'
 check "openrouter reasoning off"  "$(wire openrouter m high false)"            '{"reasoning":{"enabled":false}}'
 check "anthropic reasoning off"   "$(wire anthropic claude-opus-5-5 high false)" '{}'
+check "mistral reasoning off"     "$(wire mistral mistral-large-4 high false)" '{}'
 
 # ---- xai goes through the Responses protocol (request side) -------------------
 PROVIDER=xai CHAT_MODEL=grok-4.7 REASONING_EFFORT=high

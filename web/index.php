@@ -87,8 +87,8 @@ if (file_exists(WEB_ROOT . '/version.json')) {
 }
 
 // Load provider config file
-// if (file_exists(PROJECT_ROOT . '/config/providers.v2.json')) {
-//     $f3->set('PROVIDERS', json_decode(file_get_contents(PROJECT_ROOT . '/config/providers.v2.json')));
+// if (file_exists(PROJECT_ROOT . '/config/providers.json')) {
+//     $f3->set('PROVIDERS', json_decode(file_get_contents(PROJECT_ROOT . '/config/providers.json')));
 // }
 
 // Load state config file
@@ -215,12 +215,10 @@ $f3->route('GET /api/telemetry', function($f3) {
         $activeFallback = $state['fallback'] ?? '';
     }
 
-    // Resolve human-readable provider name from providers.v2.json or providers.json
+    // Resolve human-readable provider name from providers.json
     $providerName = $activeProvider;
     $providersConfig = null;
-    if (file_exists(PROJECT_ROOT . '/config/providers.v2.json')) {
-        $providersConfig = json_decode(file_get_contents(PROJECT_ROOT . '/config/providers.v2.json'), true);
-    } elseif (file_exists(PROJECT_ROOT . '/config/providers.json')) {
+    if (file_exists(PROJECT_ROOT . '/config/providers.json')) {
         $providersConfig = json_decode(file_get_contents(PROJECT_ROOT . '/config/providers.json'), true);
     }
     if (is_array($providersConfig) && isset($providersConfig[$activeProvider]['name'])) {

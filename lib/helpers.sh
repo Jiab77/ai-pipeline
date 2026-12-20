@@ -111,6 +111,34 @@ get_infomaniak_product_id() {
 }
 
 # -----------------------------------------------------------------------------
+# Listed models helper
+# -----------------------------------------------------------------------------
+#
+# Keeps only the catalogue models whose id is in a JSON list file
+# ({"models": [ids...]}). For a provider whose catalogue cannot tell which
+# models are usable (vercel_free: the free credit only shows on the web
+# models page, see tools/vercel-free-update.sh).
+#
+# Fails closed: an unreadable or empty list is an error, never the whole
+# catalogue.
+filter_listed_models() {
+  local list_file="$1"
+
+  if ! jq -e '(.models | type) == "array" and (.models | length) > 0' "$list_file" >/dev/null 2>&1; then
+    log_error "Unreadable or empty model list: $list_file"
+    return 1
+  fi
+
+  jq -rc --slurpfile list "$list_file" '
+    $list[0].models as $ids
+    | if type == "array"
+      then map(select(.id as $i | ($ids | index($i)) != null))
+      else .data |= map(select(.id as $i | ($ids | index($i)) != null))
+      end
+  ' 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
 # Filtering helper
 # -----------------------------------------------------------------------------
 #

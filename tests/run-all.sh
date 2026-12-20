@@ -26,6 +26,7 @@ SUITES=(
   "protocols/openai-chat.sh"
   "protocols/openai-responses.sh"
   "protocols/effort.sh"
+  "providers/vercel_free.sh"
   "install/installer.sh"
   "engines-v3/run-all.sh"
   "jarnet-selftest.sh"

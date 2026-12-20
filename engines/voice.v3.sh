@@ -18,6 +18,7 @@
 # Protocols (voice.tts.protocol):
 #   openai-speech  JSON {model, input, voice?, response_format?} -> audio bytes
 #   vercel-speech  JSON {text, outputFormat?}, model in ai-model-id -> {audio: b64}
+#   mistral-speech JSON {model, input, voice_id?, response_format?} -> {audio_data: b64}
 #   chat-audio     chat/completions with modalities [text, audio] and a system
 #                  prompt per gender (block.prompts) -> message.audio.data (b64)
 #   xai-tts        JSON {text, language, voice_id?, output_format?} -> audio bytes
@@ -38,10 +39,10 @@ fi
 
 # Config
 VOICE_V3_MAX_TEXT=4096                           # cap when the block sets no limits.max_text
-VOICE_V3_DEFAULT_TEXT='Hello, this is Jarvis.'   # spoken when no text is given
 VOICE_V3_PROTOCOLS=(
   chat-audio
   local-tts
+  mistral-speech
   openai-speech
   vercel-speech
   xai-tts
@@ -248,6 +249,19 @@ voice_v3_build_request() {
         + $params
       ' > "$request"
     ;;
+    mistral-speech)
+      jq -n \
+        --arg model "$VOICE_V3_MODEL" \
+        --rawfile input "$EV3_WORK/text" \
+        --arg voice "$VOICE_V3_VOICE" \
+        --arg format "$VOICE_V3_FORMAT" \
+        --argjson params "$params" '
+        {model: $model, input: $input}
+        + (if $voice != "" then {voice_id: $voice} else {} end)
+        + (if $format != "" then {response_format: $format} else {} end)
+        + $params
+      ' > "$request"
+    ;;
     vercel-speech)
       jq -n \
         --rawfile text "$EV3_WORK/text" \
@@ -352,6 +366,7 @@ voice_v3_send() {
   case "$VOICE_V3_PROTOCOL" in
     openai-speech|xai-tts) voice_v3_finish_raw "$response" ;;
     vercel-speech)         voice_v3_decode_b64 "$response" '.audio' ;;
+    mistral-speech)        voice_v3_decode_b64 "$response" '.audio_data' ;;
     chat-audio)            voice_v3_decode_b64 "$response" '.choices[0].message.audio.data' ;;
   esac
   rc=$?
@@ -466,7 +481,8 @@ generate_speech() (
     VOICE_V3_PROVIDER=$(jq -r '[.voice, .provider] | map(select(type == "string" and length > 0)) | .[0] // empty' "$STATE_FILE")
   fi
   VOICE_V3_PROVIDER="${VOICE_V3_PROVIDER:-${PROVIDER:-}}"
-  text="${text:-$VOICE_V3_DEFAULT_TEXT}"
+  # Expanded at call time: AI_NAME is only set once core.sh is loaded.
+  text="${text:-Hello, this is $AI_NAME.}"
 
   EV3_WORK=$(ev3_workdir audio) || { voice_v3_error 'Cannot create a private work directory.'; return 1; }
   trap 'rm -rf "$EV3_WORK"' EXIT

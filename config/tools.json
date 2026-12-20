@@ -135,7 +135,7 @@
     "type": "function",
     "function": {
       "name": "get_providers",
-      "description": "Discover the active provider and the providers currently usable by this pipeline, rather than merely listing entries defined in providers.v2.json. Return provider identifiers, active/usable status, and declared capability flags needed for routing. Keep active, usable, and catalogue availability distinct; none of them implies credit availability or guarantees successful generation. Read-only. Never return or infer API keys, credentials, credit balances, usage or other user-specific financial data. Respect an explicitly selected provider and never substitute another one silently.",
+      "description": "Discover the active provider and the providers currently usable by this pipeline, rather than merely listing entries defined in providers.json. Return provider identifiers, active/usable status, and declared capability flags needed for routing. Keep active, usable, and catalogue availability distinct; none of them implies credit availability or guarantees successful generation. Read-only. Never return or infer API keys, credentials, credit balances, usage or other user-specific financial data. Respect an explicitly selected provider and never substitute another one silently.",
       "parameters": {
         "type": "object",
         "properties": {}
@@ -146,7 +146,7 @@
     "type": "function",
     "function": {
       "name": "get_models",
-      "description": "List models actually exposed at execution time by an active or usable provider, optionally filtered by the requested operation, with provider-supplied modalities and constraints when available. Use provider-facing discovery rather than treating providers.v2.json as a model catalogue. Read-only: never submit a generation, perform a balance lookup, or infer financial availability. Fail clearly for an unknown or unusable provider, a disabled capability, or an unsupported filter. A failed catalogue lookup means availability is unknown, not that the provider has zero models. Never invent model IDs, guess unsupported capabilities from model names, or silently switch providers.",
+      "description": "List models actually exposed at execution time by an active or usable provider, optionally filtered by the requested operation, with provider-supplied modalities and constraints when available. Use provider-facing discovery rather than treating providers.json as a model catalogue. Read-only: never submit a generation, perform a balance lookup, or infer financial availability. Fail clearly for an unknown or unusable provider, a disabled capability, or an unsupported filter. A failed catalogue lookup means availability is unknown, not that the provider has zero models. Never invent model IDs, guess unsupported capabilities from model names, or silently switch providers.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -611,7 +611,7 @@
           },
           "use_javascript": {
             "type": "string",
-            "description": "If true, boot-up a headless browser to render SPAs / Dynamic content. If false (default), execute a lightweight raw HTML transfer using curl/fetch (much faster, saves battery & RAM).",
+            "description": "If true, render the page in the headless session browser first (SPAs / content built by JavaScript), then extract its text the same way. Slower, and it replaces the page open in the web_browse session. If false (default), execute a lightweight raw HTML transfer using curl (much faster, saves battery & RAM).",
             "default": "false"
           },
           "proxy": {
@@ -637,7 +637,7 @@
           },
           "proxy": {
             "type": "string",
-            "description": "Optional proxy override. By default, the pipeline routes traffic through the Tor SOCKS proxy defined in config/torrc — omit this parameter to use it. Set to false to connect directly, or to a proxy URL (e.g. 'socks5h://host:port') to override.",
+            "description": "Optional proxy override. By default, the pipeline routes traffic through the Tor SOCKS proxy defined in config/torrc — omit this parameter to use it. Set to false to connect directly, or to a proxy URL (e.g. 'socks5://host:port') to override.",
             "default": false
           },
           "headless": {
@@ -647,7 +647,7 @@
           },
           "browser": {
             "type": "string",
-            "description": "Optional browser override: a binary name available in PATH (e.g. 'chromium', 'google-chrome', 'brave') or an absolute path. Defaults to the script's auto-detection order."
+            "description": "Optional browser override. Desktop: a binary name available in PATH (e.g. 'chromium', 'google-chrome', 'brave') or an absolute path. Android: a package name (e.g. 'com.android.chrome'). Defaults to the script's auto-detection order."
           },
           "viewport": {
             "type": "object",
@@ -671,19 +671,19 @@
               "properties": {
                 "type": {
                   "type": "string",
-                  "description": "Action type: wait, click, type, press, evaluate, scroll, screenshot, pdf"
+                  "description": "Action type: navigate, wait, click, type, press, evaluate, scroll, screenshot, pdf"
                 },
                 "selector": {
                   "type": "string",
-                  "description": "Target CSS selector (required for wait, click, type)"
+                  "description": "Target CSS selector: required for click and type; optional for wait (wait until it exists) and for scroll (scroll over it)"
                 },
                 "text": {
                   "type": "string",
-                  "description": "Text to enter (required for type) or key to press"
+                  "description": "Text to enter (required for type), or the URL to open (required for navigate)"
                 },
                 "key": {
                   "type": "string",
-                  "description": "Key code to press (e.g. Enter, Escape, Tab)"
+                  "description": "Key to press (required for press): a named key (Enter, Tab, Escape, Backspace, Delete, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, F1-F12) or a single character, optionally with modifiers joined by + (Alt, Control, Meta, Shift), e.g. Shift+Tab or Control+a"
                 },
                 "timeout": {
                   "type": "integer",
@@ -703,7 +703,7 @@
                 },
                 "direction": {
                   "type": "string",
-                  "description": "Scroll direction: 'up', 'down', 'top' or 'bottom' (for scroll action)"
+                  "description": "Scroll direction for scroll: 'up' or 'down' (one 500 px mouse-wheel turn), 'top' or 'bottom'"
                 }
               },
               "required": ["type"]

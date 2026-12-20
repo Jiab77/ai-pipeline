@@ -321,8 +321,7 @@
       "models": "/docs/api/get/1/ai/models",
       "chat": "/docs/api/post/2/ai/%7Bproduct_id%7D/openai/v1/chat/completions",
       "images": [
-        "/docs/api/post/1/ai/%7Bproduct_id%7D/openai/images/generations",
-        "/docs/api/post/1/ai/%7Bproduct_id%7D/images/generations/photo_maker"
+        "/docs/api/post/1/ai/%7Bproduct_id%7D/openai/images/generations"
       ],
       "voice": "/docs/api/post/1/ai/%7Bproduct_id%7D/openai/audio/transcriptions"
     },
@@ -367,8 +366,7 @@
         "models": ["whisper"],
         "limits": {
           "max_upload": 26214400
-        },
-        "note": "Submission returns {batch_id}; the poll payload shape is not publicly documented (v2 logic kept)."
+        }
       }
     }
   },
@@ -473,8 +471,7 @@
         "limits": {
           "max_request": 16777216
         },
-        "docs": "https://docs.liquid.ai/api/guides/audio",
-        "note": "The docs pattern is 'Perform TTS in <language> using a <male|female> voice.' (19 languages). 'params' are the v2 sampling fields: the docs do not list them as API parameters, remove them if they do not help."
+        "docs": "https://docs.liquid.ai/api/guides/audio"
       },
       "stt": {
         "protocol": "chat-input-audio",
@@ -538,8 +535,7 @@
         "default": "gpt-image-2",
         "image_field": "image",
         "options": ["size"],
-        "docs": "https://info.mammouth.ai/docs/release-notes/",
-        "note": "OpenAI multipart shape validated with a real edit on 2026-12-05 (gpt-image-2). The catalogue has other i2i models: add them to 'models' once known."
+        "docs": "https://info.mammouth.ai/docs/release-notes/"
       }
     }
   },
@@ -580,9 +576,14 @@
     },
     "voice": {
       "tts": {
+        "protocol": "mistral-speech",
         "endpoint": "https://api.mistral.ai/v1/audio/speech",
-        "default": "voxtral-mini-tts-latest",
-        "models": ["voxtral-mini-tts-latest"],
+        "default": "voxtral-mini-tts-3",
+        "models": ["voxtral-mini-tts-3", "voxtral-mini-tts-3-0"],
+        "formats": ["mp3", "wav", "flac", "opus"],
+        "format_default": "mp3",
+        "docs": "https://docs.mistral.ai/api/endpoint/audio/speech",
+        "note": "No -latest alias for TTS. pcm left out: its sample layout is not documented.",
         "voices": {
           "male": "voice_3150",
           "female": "voice_447",
@@ -590,9 +591,12 @@
         }
       },
       "stt": {
+        "protocol": "xai-stt",
         "endpoint": "https://api.mistral.ai/v1/audio/transcriptions",
         "default": "voxtral-mini-transcribe-latest",
-        "models": ["voxtral-mini-transcribe-latest"]
+        "models": ["voxtral-mini-transcribe-latest", "voxtral-small-transcribe-latest"],
+        "docs": "https://docs.mistral.ai/api/endpoint/audio/transcriptions",
+        "note": "Multipart file, model, language?: no response_format in the documented fields, so xai-stt rather than openai-transcription."
       }
     }
   },
@@ -1207,8 +1211,7 @@
             "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations"
           }
         },
-        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai",
-        "note": "The model decides the path: catalogue type 'language' uses chat completions, 'image' uses the Images API. Without --model, the first image-generation model of the catalogue is used."
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai"
       },
       "i2i": {
         "protocol": "openai-images-edit",
@@ -1285,8 +1288,7 @@
           "ai-gateway-auth-method": "api-key",
           "ai-video-model-specification-version": "4"
         },
-        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation/image-to-video",
-        "note": "The Gateway accepts a source image by HTTPS URL only."
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation/image-to-video"
       }
     },
     "voice": {
@@ -1360,8 +1362,8 @@
       "model": "alibaba/qwen4-35b-a3b",
       "vision": true,
       "image": true,
-      "edit": true,
-      "video": false,
+      "edit": false,
+      "video": true,
       "voice": true,
       "speech": true,
       "zdr": false
@@ -1375,6 +1377,10 @@
             {
               "field": "tags",
               "values": ["image-generation"]
+            },
+            {
+              "field": "id",
+              "values_file": "vercel-free-models.json"
             }
           ]
         },
@@ -1399,37 +1405,65 @@
             "endpoint": "https://ai-gateway.vercel.sh/v1/images/generations"
           }
         },
-        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai",
-        "note": "The model decides the path: catalogue type 'language' uses chat completions, 'image' uses the Images API. Without --model, the first image-generation model of the catalogue is used."
-      },
-      "i2i": {
-        "protocol": "openai-images-edit",
-        "endpoint": "https://ai-gateway.vercel.sh/v1/images/edits",
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/image-generation/openai"
+      }
+    },
+    "video": {
+      "t2v": {
+        "protocol": "vercel-video",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/video-model/start",
+        "status": "https://ai-gateway.vercel.sh/v4/ai/video-model/status",
+        "default": "klingai/kling-4.0-flash",
         "catalogue": {
           "filters": [
             {
-              "field": "tags",
-              "values": ["image-generation"]
+              "field": "type",
+              "values": ["video"]
             },
             {
-              "field": "type",
-              "values": ["image"]
+              "field": "video_capabilities.supported_operations",
+              "values": ["text-to-video"]
+            },
+            {
+              "field": "id",
+              "values_file": "vercel-free-models.json"
             }
           ]
         },
-        "image_field": "image",
-        "options": [
-          "size",
-          "format"
-        ],
-        "formats": [
-          "png",
-          "jpeg",
-          "webp"
-        ],
-        "limits": {
-          "max_upload": 52428800
-        }
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-video-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation"
+      },
+      "i2v": {
+        "protocol": "vercel-video",
+        "endpoint": "https://ai-gateway.vercel.sh/v4/ai/video-model/start",
+        "status": "https://ai-gateway.vercel.sh/v4/ai/video-model/status",
+        "default": "klingai/kling-4.0-flash",
+        "catalogue": {
+          "filters": [
+            {
+              "field": "type",
+              "values": ["video"]
+            },
+            {
+              "field": "video_capabilities.supported_operations",
+              "values": ["image-to-video"]
+            },
+            {
+              "field": "id",
+              "values_file": "vercel-free-models.json"
+            }
+          ]
+        },
+        "headers": {
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-gateway-auth-method": "api-key",
+          "ai-video-model-specification-version": "4"
+        },
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/video-generation/image-to-video"
       }
     },
     "voice": {
@@ -1441,6 +1475,10 @@
             {
               "field": "type",
               "values": ["speech"]
+            },
+            {
+              "field": "id",
+              "values_file": "vercel-free-models.json"
             }
           ]
         },
@@ -1459,6 +1497,25 @@
             {
               "field": "type",
               "values": ["transcription"]
+            },
+            {
+              "field": "id",
+              "values_file": "vercel-free-models.json"
+            },
+            {
+              "field": "id",
+              "values": [
+                "google/gemini-3.5-transcribe",
+                "google/gemini-transcribe-1",
+                "microsoft/mai-transcribe-2",
+                "microsoft/mai-transcribe-2.5",
+                "mistral/voxtral-mini-transcribe-3",
+                "mistral/voxtral-small-transcribe-3",
+                "openai/gpt-4o-mini-transcribe",
+                "openai/gpt-4o-transcribe",
+                "openai/gpt-transcribe",
+                "openai/whisper-1"
+              ]
             }
           ]
         },
@@ -1470,7 +1527,8 @@
         "limits": {
           "max_upload": 26214400
         },
-        "docs": "https://vercel.com/docs/ai-gateway/modalities/speech-to-text"
+        "docs": "https://vercel.com/docs/ai-gateway/modalities/speech-to-text",
+        "note": "Recorded audio only: the docs say recorded audio and streaming support different model sets. Streaming (websocket) models are left out until the pipeline supports them; openai/gpt-transcribe stays (the docs use it in the REST example)."
       }
     }
   },
@@ -1658,8 +1716,7 @@
           "720p",
           "1080p"
         ],
-        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/videos",
-        "note": "aspect_ratio is ignored for image-to-video: the output follows the input image."
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/videos"
       }
     },
     "voice": {
@@ -1679,8 +1736,7 @@
         "limits": {
           "max_text": 60000
         },
-        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/voice",
-        "note": "No model field. Voice ids from GET https://api.x.ai/v1/tts/voices: voices from 2.0.0-wip (eve, rex)."
+        "docs": "https://docs.grok.com/developers/rest-api-reference/inference/voice"
       },
       "stt": {
         "protocol": "xai-stt",

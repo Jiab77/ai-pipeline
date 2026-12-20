@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -124,6 +124,19 @@ get_wire_effort() {
         *) return 1 ;;
       esac
     ;;
+    # reasoning_effort per model (docs read 2026-12-17): Large 4 takes low, medium,
+    # high (default high, cannot be disabled); Small 4 and Medium 3.5 take none or
+    # high; GLM-5.3 served by Mistral takes low, high, max. Other models: no field
+    mistral)
+      case $model in
+        mistral-large-4*|mistral-large-latest) nearest_effort "$REASONING_EFFORT" low medium high ;;
+        mistral-small-2603|mistral-small-latest|mistral-medium-3-5|mistral-medium-latest)
+          nearest_effort "$REASONING_EFFORT" none high
+        ;;
+        zai-glm-5-3*) nearest_effort "$REASONING_EFFORT" low high max ;;
+        *) return 1 ;;
+      esac
+    ;;
     # No documented effort field (cyberneurova, mammouth, liquid: docs read 2026-12-06)
     *) return 1 ;;
   esac
@@ -183,6 +196,13 @@ apply_reasoning_effort() {
       [[ $enabled == true && -n $effort ]] || { printf '%s' "$payload" ; return 0 ; }
       # shellcheck disable=SC2016  # jq variables, not shell ones
       fields='del(.reasoning) | .reasoning_effort = $effort'
+    ;;
+    # Mistral: strict validation rejects unknown fields ("Extra inputs are not
+    # permitted"), so 'reasoning' never reaches the wire; reasoning_effort only
+    mistral)
+      [[ $enabled == true && -n $effort ]] || effort=""
+      # shellcheck disable=SC2016  # jq variables, not shell ones
+      fields='del(.reasoning) | if $effort != "" then .reasoning_effort = $effort else . end'
     ;;
     # Venice: 'reasoning.enabled: false' is the documented way to turn reasoning
     # off ('effort: none' is left to the upstream model)
@@ -667,7 +687,7 @@ api_call_type_responses() {
   # Route through Tor: master switch AND the active provider's own field
   [[ $USE_TOR == true && $PROVIDER_API_TOR == true ]] && curl_opts+=("-x" "$TOR_PROXY")
 
-  # Override URL when necessary (providers.v2.json already points to /v1/responses for openai)
+  # Override URL when necessary (providers.json already points to /v1/responses for openai)
   [[ -z $url ]] && url="$PROVIDER_API_URL"
 
   # Reshape Chat Completions payload into Responses shape
@@ -1006,6 +1026,43 @@ handle_response() {
         + (if .stop_details.category then " (" + .stop_details.category + ")" else "" end)
         + (if .stop_details.explanation then ": " + .stop_details.explanation else "" end)
         else empty end' <<<"$raw_res" 2>/dev/null)
+    ;;
+
+    # Mistral /v1/chat/completions — same shape as below, except that with reasoning
+    # on, content is a LIST of chunks: {type:"thinking", thinking:[{type:"text",text}]}
+    # then {type:"text",text}. Display and history (messages.json) get the text; the
+    # wire keeps the chunks for the rest of the turn (Mistral asks to replay them).
+    # Mistral sends no reasoning_content and no refusal field.
+    mistral)
+      # shellcheck disable=SC2016  # $m, $tc and $text are jq variables, not shell ones
+      local mistral_jq='
+        def text_of: if type == "array" then [ .[] | select(.type == "text") | .text // "" ] | join("") else . end;
+        def think_of: if type == "array"
+          then [ .[] | select(.type == "thinking")
+                 | (.thinking | map(.text // "") | join("")) ] | join("")
+          else "" end;
+        def canonical:
+          (.choices[0].message // {}) as $m
+          | ((($m.tool_calls // []) | length) > 0) as $tc
+          | { role: "assistant",
+              content: (($m.content // null | text_of) as $text
+                        | if $tc and (($text // "") | length) == 0 then null else $text end) }
+          + (if $tc then
+               { tool_calls: [ $m.tool_calls[] | { id: .id, type: "function",
+                   function: { name: .function.name,
+                     arguments: (if ((.function.arguments // null) | type) == "string"
+                                 then .function.arguments
+                                 else ((.function.arguments // {}) | tostring) end) } } ] }
+             else {} end);'
+      history_assistant_msg=$(jq -rc "${mistral_jq} canonical" <<<"$raw_res" 2>/dev/null)
+      assistant_msg=$(jq -rc "${mistral_jq}"'
+        (.choices[0].message.content // null) as $chunks
+        | canonical
+        + (if ($chunks | type) == "array" then { content: $chunks } else {} end)' <<<"$raw_res" 2>/dev/null)
+      reasoning=$(jq -rc "${mistral_jq}"'.choices[0].message.content // null | think_of | if . == "" then null else . end' <<<"$raw_res" 2>/dev/null)
+      content=$(jq -rc "${mistral_jq}"'.choices[0].message.content // null | text_of' <<<"$raw_res" 2>/dev/null)
+      refusal=""
+      tools=$(jq -rc '([.choices[0].message.tool_calls[]?] | if length > 0 then map({id: .id, name: .function.name, args: .function.arguments}) else empty end)' <<<"$raw_res" 2>/dev/null)
     ;;
 
     # /v1/chat/completions — default for other providers

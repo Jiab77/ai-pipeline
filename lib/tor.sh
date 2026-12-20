@@ -34,31 +34,6 @@ kill_tor_svc() {
   pkill -f "tor -f $TOR_CONFIG" &>/dev/null
 }
 
-# Same contract as Tor: the session browser (desktop) or agent tab (mobile) started
-# by tools/web-browse.sh is stopped by the pipeline. The tool owns the logic.
-stop_web_browse() {
-  local wb="${AIDE_ROOT}/tools/web-browse.sh"
-  [[ -x $wb && -r "${TMPDIR:-/tmp}/web-browse.state" ]] || return 0
-  "$wb" --shutdown &>/dev/null
-  return 0
-}
-
-# Same contract as Tor: the pipeline does not leave behind the uid 2000 channel that
-# tools/web-browse.sh opens on localhost (wireless debugging). Only localhost:* devices
-# are dropped (a USB device is left alone), and an adb server that is not running is
-# not started just to be queried. The next mobile session reconnects on its own.
-disconnect_local_adb() {
-  command -v adb &>/dev/null || return 0
-  # Anchored on the adb binary (bare or full path): a loose pattern matches any shell
-  # whose command line merely contains the pattern text
-  pgrep -f "(^|/)adb .*fork-server" &>/dev/null || return 0
-  local dev _state
-  while read -r dev _state; do
-    [[ $dev == localhost:* ]] && adb disconnect "$dev" &>/dev/null
-  done < <(adb devices 2>/dev/null)
-  return 0
-}
-
 # A background child inherits the CLI's process group when job control is off:
 # Ctrl+C then signals Tor as well as the client. Keep job control local to this
 # subshell and let Tor create its OWN process group. No setsid/nohup dependency;
@@ -67,20 +42,6 @@ start_tor_detached() (
   set -m
   tor -f "$TOR_CONFIG" </dev/null &>"$TOR_LOG" &
 )
-
-load_tor_config() {
-  # Check Tor config
-  [[ ! -r $TOR_CONFIG ]] && error "Missing Tor config file."
-
-  # Parse and set Tor config
-  TOR_HOST="127.0.0.1"
-  TOR_PORT=$(grep -v "#" "$TOR_CONFIG" | grep -m1 "SOCKSPort" | cut -d' ' -f2)
-  # CTRL_PORT=$(grep -m1 "ControlPort" "$TOR_CONFIG" | cut -d' ' -f2)
-  TOR_PROXY="socks5h://${TOR_HOST}:${TOR_PORT}"
-  # TOR_PROXY_MOBILE="socks4a://${TOR_HOST}:${TOR_PORT}"
-  # SOCKS_PROXY="socks5://${TOR_HOST}:${TOR_PORT}"
-  TOR_LOG="${TMPDIR:-/tmp}/tor.log"
-}
 
 detect_tor() {
   log_info "Detecting Tor Network proxy interface..."

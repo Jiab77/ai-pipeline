@@ -104,7 +104,7 @@ JARNET_DIR="${JARNET_DIR:-${JARNET_ROOT}/data/jarnet}"
 JARNET_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JARNET_SCRIPT_FILE="${BASH_SOURCE[0]##*/}"
 TOR_CONFIG="${CONFIG_DIR}/torrc"
-LIB_DEPS=("base64" "timeout" "sha256")
+LIB_DEPS=("base64" "timeout" "sha256" "clients")
 export JARNET_ROOT JARNET_DIR          # inherited by socat EXEC children
 
 # Log and exit helper
@@ -113,23 +113,14 @@ die() {
   exit 255
 }
 
-# Tor helper
-load_tor_config() {
-  # Check Tor config
-  [[ ! -r $TOR_CONFIG ]] && die "Missing Tor config file."
-
-  # Parse and set Tor config
-  TOR_HOST="127.0.0.1"
-  TOR_PORT=$(grep -v "#" "$TOR_CONFIG" | grep -m1 "SOCKSPort" | cut -d' ' -f2)
+# Tor helper: TOR_HOST and TOR_PORT come from load_tor_config (lib/clients.sh);
+# the ControlPort is JarNet's own need
+set_tor_config() {
+  load_tor_config || die "Missing Tor config file."
   CTRL_PORT=$(grep -m1 "ControlPort" "$TOR_CONFIG" | cut -d' ' -f2)
 
-  # TOR_PROXY="socks5h://${TOR_HOST}:${TOR_PORT}"
-  # TOR_PROXY_MOBILE="socks4a://${TOR_HOST}:${TOR_PORT}"
-  # SOCKS_PROXY="socks5://${TOR_HOST}:${TOR_PORT}"
-  # TOR_LOG="/tmp/tor.log"
-
-  CTRL="${JR_CTRL:-${TOR_HOST}:${CTRL_PORT}}"       # Tor ControlPort (§3 vocabulary)
-  SOCKS="${JR_SOCKS:-${TOR_HOST}:${TOR_PORT}}"     # Tor SOCKS (traversal for send)
+  CTRL="${JR_CTRL:-${TOR_HOST}:${CTRL_PORT}}"     # Tor ControlPort (§3 vocabulary)
+  SOCKS="${JR_SOCKS:-${TOR_HOST}:${TOR_PORT}}"    # Tor SOCKS (traversal for send)
 }
 
 # Load required libraries
@@ -156,14 +147,14 @@ load_libs() {
 }
 
 # -----------------------------------------------------------------------------
-# Init Tor
-# -----------------------------------------------------------------------------
-load_tor_config
-
-# -----------------------------------------------------------------------------
 # Portability helpers (stock macOS / BSD differences)
 # -----------------------------------------------------------------------------
 load_libs
+
+# -----------------------------------------------------------------------------
+# Init Tor (after load_libs: load_tor_config comes from lib/clients.sh)
+# -----------------------------------------------------------------------------
+set_tor_config
 
 # Init
 mkdir -p "$JARNET_DIR" 2>/dev/null || true
@@ -1595,7 +1586,7 @@ jarn_usage() {
  \___/ \__,_|_|  |_| \_|\___|\__|
 
 
-Secure Jarvis <-> Jarvis communication channel · conformant to JARNET 1.3
+Secure Agent <-> Agent communication channel · conformant to JARNET 1.3
 
   who                                   identity, address, fingerprint, counters
 

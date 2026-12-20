@@ -188,6 +188,26 @@ test_acme() {
   check 't2v request' test "$out" = '{"model":"acme-vid","prompt":"cube","duration":10,"fps":24}'
   out=$(PROVIDERS_CONFIG="$config" timeout 60 bash "$EV3T_ROOT/engines/video.v3.sh" --provider acme --prompt cube --duration 7 --dry-run 2>&1 >/dev/null | grep '^Video:')
   check 'unsupported duration refused before sending' test -n "$out"
+
+  # mistral-speech: JSON body with voice_id, base64 audio in 'audio_data'. No key
+  # (auth false), so the whole cycle runs against the fake curl.
+  jq '. + {acmevox: {name: "ACME Voice (fictitious)", status: "experimental", auth: false, tor: false,
+    protocol: "openai-chat", url: "https://api.acme.example/v1/chat/completions",
+    default: {memory: "index", model: "acme-chat", vision: false, image: false, edit: false, video: false, voice: true, speech: false, zdr: true},
+    voice: {tts: {protocol: "mistral-speech", endpoint: "https://api.acme.example/v1/audio/speech-json", default: "acme-tts", models: ["acme-tts"],
+                  voices: {male: "voice_1", female: "voice_2"}, formats: ["mp3", "wav"], format_default: "mp3"}}}}' \
+    "$config" > "$config.vox"
+  out=$(PROVIDERS_CONFIG="$config.vox" timeout 60 bash "$EV3T_ROOT/engines/voice.v3.sh" --provider acmevox --gender female --text Bonjour --dry-run 2>/dev/null | jq -c '.body')
+  check 'mistral-speech request' test "$out" = '{"model":"acme-tts","input":"Bonjour","voice_id":"voice_2","response_format":"mp3"}'
+  out=$(
+    # shellcheck source=/dev/null
+    source "$EV3T_DIR/fakecurl.sh"
+    export -f curl
+    export EV3T_FX EV3T_LOG="$EV3T_WORK/out/acmevox.jsonl"
+    PROVIDERS_CONFIG="$config.vox" timeout 60 bash "$EV3T_ROOT/engines/voice.v3.sh" --provider acmevox --text Bonjour 2>/dev/null < /dev/null
+  )
+  out=$(sed -n 's/^Audio created: //p' <<< "$out")
+  check 'mistral-speech audio_data decoded and published' test -s "$out"
   return 0
 }
 

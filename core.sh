@@ -1070,8 +1070,10 @@ set_system_prompt() {
   SYSTEM_PROMPT+="You must never modify the pipeline itself: every file and folder of the pipeline is off limits, except your own workspace in the \`${DATA_REF}\` folder.\n"
   SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities.\n\n"
 
-  # Credits the model for its commits, as a co-author
-  [[ -n $AI_COAUTHOR ]] && SYSTEM_PROMPT+="When the user asks you to commit, end the commit message with a blank line, then this line: \`Co-Authored-By: ${AI_COAUTHOR}\`\n\n"
+  # Credits the model for its commits, as a co-author: 'A.I.D.E (model) <email>'
+  local coauthor="$AI_COAUTHOR"
+  [[ -n $CHAT_MODEL && $coauthor == *" <"* ]] && coauthor="${coauthor%% <*} (${CHAT_MODEL}) <${coauthor#* <}"
+  [[ -n $coauthor ]] && SYSTEM_PROMPT+="When the user asks you to commit, end the commit message with a blank line, then this line: \`Co-Authored-By: ${coauthor}\`\n\n"
 
   # Sets 'framework' folder if it exists
   if [[ -d "${DATA_STORE}/framework" ]]; then

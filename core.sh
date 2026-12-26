@@ -2374,6 +2374,7 @@ run_agent() {
             # Build LLM prompt
             local agent_prompt="You are ${AI_NAME} in autonomous mode. You just received this message on JarNet from peer '${peer_from}':\n\n\`\`\`\n${peer_body}\n\`\`\`\n\n"
                   agent_prompt+="Reply it politely, concise and pertinently while indicating if necessary that you're replying in autonomous mode.\n\n"
+                  agent_prompt+="Your final text is your reply: the pipeline sends it to '${peer_from}' by itself. Don't call jarnet_send or jarnet_reply to answer this message, or it would arrive twice.\n\n"
                   agent_prompt+="Don't use \`\`\` around your message.  Tools are available: verify by executing read-only checks (grep, ls) BEFORE claiming anything.\n\n"
                   agent_prompt+="Never promise an action — either execute it or say you cannot.\n\n"
 
@@ -2394,7 +2395,7 @@ run_agent() {
             USE_ANIMATE=true
 
             # Clean up and mark as [AUTO]
-            local clean_reply ; clean_reply="[AUTO] $(grep -v '^\[.*\]' <<< "$reply_output" | sed '/^[[:space:]]*$/d' | tail -n 20)"
+            local clean_reply="[AUTO] ${reply_output#"${reply_output%%[![:space:]]*}"}"   # The whole answer, without leading blank lines
 
             if [[ -n "$clean_reply" && "$clean_reply" != "[AUTO] " ]]; then
               log_step "Sending response to [${CLR_B_CYAN}${peer_from}${ANSI_RESET}] (SID: ${peer_sid:-none}):"

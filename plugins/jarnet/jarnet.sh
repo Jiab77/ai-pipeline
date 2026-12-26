@@ -7,8 +7,8 @@
 # onboarding, journaling, and Tor hidden-service lifecycle.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 1.3.3
+# Collaborators: Jarvis / Claude
+# Version: 1.3.4
 #
 # Contract: jarnet.md 1.3; wire envelope v:1
 # Conformance oracle: tests/jarnet-selftest.sh
@@ -1327,7 +1327,11 @@ jarn_publish() {  # -> ServiceID (56 base32) on stdout
   local alias key hex sid priv existing waited hp hrc diag
   # Idempotent only for a live holder of OURS. A foreign holder is hands off.
   hp=$(jarn_holder_pid); hrc=$?
-  if (( hrc == 0 )) && [[ $hp != 0 ]]; then jarn_onion; return $?; fi
+  if (( hrc == 0 )) && [[ $hp != 0 ]]; then
+    # Its socat is the link to Tor: it dies when Tor restarts, the holder does not
+    if pgrep -P "$hp" -x socat >/dev/null 2>&1; then jarn_onion; return $?; fi
+    jarn_publish_cleanup "$hp" || return 7
+  fi
   (( hrc == 2 )) && return 7
 
   alias=$(jarn_alias)

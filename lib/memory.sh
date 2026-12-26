@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -98,8 +98,8 @@ Generated at bootstrap by \`generate_self_architecture()\`.
 - **Anti-XPIA** — \`compute_device_tag()\` + \`wrap_external_content()\`
 
 ## Your Memory
-- **Persistent:** \`${DATA_STORE##*/}/memory/*.md\` — survives session restarts
-- **Transient:** \`${DATA_STORE##*/}/messages.json\` — conversation context (pruned on heartbeat)
+- **Persistent:** \`${DATA_REF}/memory/*.md\` — survives session restarts
+- **Transient:** \`${DATA_REF}/messages.json\` — conversation context (pruned on heartbeat)
 
 ## Your Tools
 - **Full:**  \`${CONFIG_DIR##*/}/tools.json\`
@@ -135,7 +135,7 @@ bootstrap_memory() {
         kb=$(( ${size:-0} / 1024 ))
         title=$(grep -m1 -E '^#{1,6} ' "$file" 2>/dev/null | sed -E 's/^#+[[:space:]]*//')
         [[ -z $title ]] && title=$(head -n 1 "$file" 2>/dev/null)
-        index+="- \`${rel_path}\` — ${title} (${kb} KB)\n"
+        index+="- \`${DATA_REF}/${rel_path}\` — ${title} (${kb} KB)\n"
         if (( kb >= MEMORY_SECTION_KB )); then
           secs=$(awk '/^## /{ if (n++ >= 20) exit; sub(/^#+[ \t]*/, ""); printf "%s%s", (s++ ? " · " : ""), $0 }' "$file" 2>/dev/null)
           [[ -n $secs ]] && index+="    § ${secs}\n"
@@ -149,7 +149,7 @@ bootstrap_memory() {
       while IFS= read -r file; do
         if [[ -r "$file" ]]; then
           local rel_path="${file#"$DATA_STORE/"}"
-          prompt+="\n--- File: ${rel_path} ---\n"
+          prompt+="\n--- File: ${DATA_REF}/${rel_path} ---\n"
           prompt+="$(<"$file")\n"
         fi
       done < <(find "$MEMORY_DIR" -path '*/.git' -prune -o -type f -print 2>/dev/null)
@@ -180,7 +180,7 @@ index_dir() {
     [[ -z $title ]] && title=$(grep -m1 -E '^#[[:space:]]*[[:alnum:]]' "$file" 2>/dev/null | sed -E 's/^#+[[:space:]]*//')
     [[ -z $title ]] && title=$(basename "$file")
     # shellcheck disable=SC2016
-    printf -- '- `%s` — %s (%s KB)\n' "${DATA_STORE##*/}/$rel_path" "${title:0:100}" "$kb"
+    printf -- '- `%s` — %s (%s KB)\n' "${DATA_REF}/$rel_path" "${title:0:100}" "$kb"
   done < <(find "$dir" -path '*/.git' -prune -o -type f -print 2>/dev/null | sort)
 }
 
@@ -231,7 +231,7 @@ consolidate_memory() {
   local alert_msg="[SYSTEM ALERT: CONSOLIDATION HEARTBEAT]
 It is time to consolidate your active chat context to prevent amnesia and keep the context extremely light.
 Please analyze our conversation history so far.
-Use your file manipulation tools (write_file, edit_file, etc.) to update, organize, merge, or restructure your files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` to capture important profiles, configurations, preferences, goals, and facts we've discussed.
+Use your file manipulation tools (write_file, edit_file, etc.) to update, organize, merge, or restructure your files in \`${DATA_REF}/${MEMORY_DIR##*/}/\` to capture important profiles, configurations, preferences, goals, and facts we've discussed.
 You have absolute freedom over how you organize your memory folder. Use Markdown.
 Take as many tool calls as you need. When you are fully done organizing and saving your cognitive state to your memory folder, respond with EXACTLY this keyword: [CONSOLIDATION_COMPLETE]"
 

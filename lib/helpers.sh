@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.0.2
+# Version: 1.0.3
 #
 # Contract: LIB_DEPS
 #
@@ -43,6 +43,18 @@ die() {
 to_lower() { tr '[:upper:]' '[:lower:]' <<< "$1"; }
 to_upper() { tr '[:lower:]' '[:upper:]' <<< "$1"; }
 
+# Path of a folder as seen from another one ("../x"): it works as is from there,
+# and shows nothing above their common parent
+relative_path() {
+  local from="${1%/}" to="$2" up=""
+  [[ $to == /* ]] || { printf '%s' "$to" ; return ; }
+  while [[ "${to}/" != "${from}/"* ]]; do
+    from="${from%/*}" ; up+="../"
+  done
+  to="${to#"$from"}" ; to="${up}${to#/}" ; to="${to%/}"
+  printf '%s' "${to:-.}"
+}
+
 # -----------------------------------------------------------------------------
 # Curl helper
 # -----------------------------------------------------------------------------
@@ -54,9 +66,9 @@ curl_wrapper() {
   if command -v curl-impersonate >/dev/null 2>&1; then
     curl-impersonate --compressed --impersonate "chrome150" "$@"
   elif [[ -n ${USER_AGENT:-} ]]; then
-    curl -A "$USER_AGENT" "$@"
+    curl --compressed -A "$USER_AGENT" "$@"
   else
-    curl "$@"
+    curl --compressed "$@"
   fi
 }
 

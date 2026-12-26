@@ -12,8 +12,8 @@
 # Ports are NEVER hardcoded: config/torrc is the single source of truth.
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -108,7 +108,7 @@ statusbar_sample() {  # $1=hex  $2=ctrl
 
 # Terminal rows (last usable line number), portable Linux/macOS/Termux
 statusbar_tty_lines() {
-  local sz ; sz=$(stty size < /dev/tty 2>/dev/null)
+  local sz ; sz=$( { stty size < /dev/tty ; } 2>/dev/null )
   sz=${sz%% *} ; sz=${sz//[!0-9]/}
   [[ -n $sz && $sz -gt 1 ]] || return 1
   printf '%s' "$sz"
@@ -116,7 +116,7 @@ statusbar_tty_lines() {
 
 # Terminal columns, ui.sh-conformant fallback
 statusbar_tty_cols() {
-  local sz ; sz=$(stty size < /dev/tty 2>/dev/null)
+  local sz ; sz=$( { stty size < /dev/tty ; } 2>/dev/null )
   sz=${sz#* } ; sz=${sz//[!0-9]/}
   [[ -n $sz && $sz -gt 0 ]] || sz=${DEFAULT_TERM_WIDTH:-80}
   printf '%s' "$sz"

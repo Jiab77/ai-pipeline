@@ -326,7 +326,7 @@
           "resolution": {
             "type": "string",
             "enum": ["1K", "2K", "4K"],
-            "description": "Resolution tier (only for resolution-tier models like gpt-image-2 / nano-banana). Leave empty to use the model default."
+            "description": "Resolution tier, only for models that take it (some venice, openrouter and xai models; xai stops at 2K). Leave empty to use the model default."
           },
           "format": {
             "type": "string",
@@ -353,6 +353,14 @@
           "prompt": {
             "type": "string",
             "description": "What to look for in the image (description, text extraction, comparison, layout, colors). Leave empty for a general description."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Optional vision provider (e.g. 'openai'). Leave empty to use the active provider."
+          },
+          "model": {
+            "type": "string",
+            "description": "Optional vision model id. Leave empty to use the provider's default vision model."
           }
         },
         "required": [
@@ -393,7 +401,7 @@
           "resolution": {
             "type": "string",
             "enum": ["1K", "2K", "4K"],
-            "description": "Resolution tier (only for resolution-tier models like gpt-image-2 / nano-banana). Leave empty to use the model default."
+            "description": "Resolution tier, only for models that take it (some venice, openrouter and xai models; xai stops at 2K). Leave empty to use the model default."
           },
           "format": {
             "type": "string",
@@ -462,6 +470,14 @@
           "prompt": {
             "type": "string",
             "description": "What to look for in the video (describe motion, events, objects, text on screen). Leave empty for a general description."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Optional vision provider (e.g. 'openai'). Leave empty to use the active provider."
+          },
+          "model": {
+            "type": "string",
+            "description": "Optional vision model id. Leave empty to use the provider's default vision model."
           }
         },
         "required": [

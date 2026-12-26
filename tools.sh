@@ -809,8 +809,12 @@ web_fetch() {
 
   local -a opts ; opts=()
   [[ $use_javascript == true ]] && opts+=("--js")
+  # Same rule as web_browse: the resolved proxy (Tor by default, or the one
+  # asked for), else none
   if [[ $proxy == "false" || -z $proxy ]]; then
     opts+=("--no-tor")
+  else
+    opts+=("--proxy" "$proxy")
   fi
 
   # Call our optimized smart script
@@ -875,6 +879,7 @@ create_image() {
   # core.sh helpers (logging, keyring, paths). Both are definitions-only when
   # sourced (idempotent guards) — no init side effects.
   load_engine "image"
+  local DATA_STORE="$DATA_REF"   # Paths returned to the model: relative, without the user name
 
   # Anti-loop guard (after sourcing: DATA_STORE follows core.sh sandbox mapping)
   gen_dir="${DATA_STORE:-${SCRIPT_DIR}/data}/images"
@@ -925,6 +930,7 @@ edit_image() {
 
   # Import the image engine into THIS process (same as create_image).
   load_engine "image"
+  local DATA_STORE="$DATA_REF"   # Paths returned to the model: relative, without the user name
 
   # Anti-loop guard (shared with create_image: same DATA_STORE/images output)
   gen_dir="${DATA_STORE:-${SCRIPT_DIR}/data}/images"
@@ -977,6 +983,7 @@ create_video() {
 
   # Import the video engine into THIS process (same pattern as create_image).
   load_engine "video"
+  local DATA_STORE="$DATA_REF"   # Paths returned to the model: relative, without the user name
 
   # Anti-loop guard (videos are far more expensive than images: dedicated cap)
   gen_dir="${DATA_STORE:-${SCRIPT_DIR}/data}/videos"
@@ -1007,12 +1014,14 @@ create_video() {
 #     OPSEC §6: only a named path, never a broad listing (every read is
 #     ingested and transmitted to the provider).
 read_image() {
-  local path_val prompt_val
+  local path_val prompt_val provider_val model_val
 
   {
     IFS= read -r -d '' path_val
     IFS= read -r -d '' prompt_val
-  } < <(jq -j '.path, "\u0000", .prompt, "\u0000"' <<< "$FUNC_ARGS")
+    IFS= read -r -d '' provider_val
+    IFS= read -r -d '' model_val
+  } < <(jq -j '.path, "\u0000", .prompt, "\u0000", .provider, "\u0000", .model, "\u0000"' <<< "$FUNC_ARGS")
 
   [[ -n $path_val && $path_val != "null" ]] || {
     die "Missing required argument: 'path'."
@@ -1022,19 +1031,21 @@ read_image() {
   # core.sh is definitions-only when sourced — no init side effects.
   load_core
 
-  analyze_media "$path_val" "$prompt_val"
+  analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val"
 }
 
 # 16. Analyze a video file with a vision model (deliberate media analysis — video-to-text)
 #     Same contract as read_image: stateless fork, disk-resolved, text-only output.
 #     Formats follow the active provider's V2T capability (venice: mp4/webm/mov/mpeg).
 read_video() {
-  local path_val prompt_val
+  local path_val prompt_val provider_val model_val
 
   {
     IFS= read -r -d '' path_val
     IFS= read -r -d '' prompt_val
-  } < <(jq -j '.path, "\u0000", .prompt, "\u0000"' <<< "$FUNC_ARGS")
+    IFS= read -r -d '' provider_val
+    IFS= read -r -d '' model_val
+  } < <(jq -j '.path, "\u0000", .prompt, "\u0000", .provider, "\u0000", .model, "\u0000"' <<< "$FUNC_ARGS")
 
   [[ -n $path_val && $path_val != "null" ]] || {
     die "Missing required argument: 'path'."
@@ -1044,7 +1055,7 @@ read_video() {
   # core.sh is definitions-only when sourced — no init side effects.
   load_core
 
-  analyze_media "$path_val" "$prompt_val"
+  analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val"
 }
 
 # 17. Return current state.
@@ -1225,6 +1236,7 @@ create_avatar() {
 
   # Import the image engine into THIS process (same as create_image).
   load_engine "image"
+  local DATA_STORE="$DATA_REF"   # Paths returned to the model: relative, without the user name
 
   # Anti-loop guard (shared with create_image : same quota from data/images)
   gen_dir="${DATA_STORE:-${SCRIPT_DIR}/data}/images"

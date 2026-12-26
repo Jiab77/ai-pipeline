@@ -159,8 +159,9 @@ A model matching no variant is refused.
 
 | Field | Meaning |
 |---|---|
-| `options` | Options the provider takes, among `size`, `ratio`, `format`. An option not listed is refused |
+| `options` | Options the provider takes, among `size`, `ratio`, `format`, `resolution`. An option not listed is refused |
 | `sizes`, `ratios`, `formats` | Accepted values for these options (absent ⇒ any value is passed through) |
+| `resolutions` | Accepted tiers, sent the way they are spelled here (xai: `1k`). Absent ⇒ checked against the model's catalogue metadata (venice, openrouter) |
 | `image_field` | Multipart field name of the source image for `openai-images-edit` (`image` or `image[]`) |
 | `mask` | `true` if the edit protocol accepts `--mask` |
 
@@ -207,13 +208,13 @@ Request → response, as implemented. Details come from the provider docs (2026-
 - `local-stt` — `whisper-cli` with the model given by the block `default`.
 
 ### Image
-- `openai-images` — JSON `{model, prompt, size?, aspect_ratio?, output_format?}` + `params` → `data[0].b64_json | data[0].url`.
+- `openai-images` — JSON `{model, prompt, size?, aspect_ratio?, output_format?, resolution?}` + `params` → `data[0].b64_json | data[0].url`.
 - `openai-images-edit` — multipart `image_field`, `prompt`, `model`, `mask?`, `size?` → same.
 - `json-images-edit` — JSON `{model, prompt, image:{url: <data URL>}}` + `params` → same (xai).
 - `openai-responses-image` — `POST endpoint` (`/v1/responses`) with the `image_generation` tool → `output[].result`.
 - `chat-image` — chat/completions `{model, messages, modalities:["text","image"]}`, source image as `image_url` part for i2i → `choices[0].message.images[0].image_url.url`.
-- `openrouter-images` — JSON `{model, prompt, aspect_ratio?, input_references?}` (t2i and i2i).
-- `venice-images` / `venice-images-edit` — Venice native bodies (`aspect_ratio`, `format`, `image` as base64).
+- `openrouter-images` — JSON `{model, prompt, aspect_ratio?, resolution?, input_references?}` (t2i and i2i).
+- `venice-images` / `venice-images-edit` — Venice native bodies (`aspect_ratio`, `format`, `resolution` for generation, `image` as base64).
 - `hf-image` — `POST endpoint/<model>` JSON `{inputs}` → raw image bytes.
 
 ### Video (asynchronous: submit → poll → download)

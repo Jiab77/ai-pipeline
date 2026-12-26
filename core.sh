@@ -81,6 +81,7 @@ DATA_STORE="${AIDE_DATA_DIR:-${AIDE_ROOT}/data}"
 CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
 KEYS_DIR="${AIDE_KEYS_DIR:-${AIDE_ROOT}/keys}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="$(pwd -P)"   # Folder the pipeline was launched from (physical: "../" climbs from there)
 
 # Tracability
 LEDGER_FILE="${DATA_STORE}/ledger.jsonl"   # Action ledger (lib/history.sh): a pipeline log for tools.sh too
@@ -967,13 +968,13 @@ get_system_prompt() {
       local memory_index
       memory_index=$(bootstrap_memory 2>/dev/null)
       if [[ -n $memory_index ]]; then
-        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_REF}/${MEMORY_DIR##*/}/\"):\n\n"
         base+="Your memory lives ON DISK. Its content is NOT loaded into this prompt — the index below is your map.\n"
         base+="Load any file with \`read_file\`, or grep across all of them with \`grep_search\`, BEFORE answering anything about past decisions, the user, ongoing work, or anything you claim to remember. Never claim to remember something you have not read in this session.\n\n"
         base+="${memory_index}"
       else
-        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
-        base+="Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
+        base+="## 🧠 Your Persistent Memory (\"${DATA_REF}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="Your memory folder '\"${DATA_REF}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
       fi
       echo -ne "$base"
     ;;
@@ -981,11 +982,11 @@ get_system_prompt() {
       local memory_context
       memory_context=$(bootstrap_memory 2>/dev/null)
       if [[ -n $memory_context ]]; then
-        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="## 🧠 Your Persistent Memory (\"${DATA_REF}/${MEMORY_DIR##*/}/\"):\n\n"
         base+="${memory_context}"
       else
-        base+="## 🧠 Your Persistent Memory (\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"):\n\n"
-        base+="Your memory folder '\"${DATA_STORE##*/}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
+        base+="## 🧠 Your Persistent Memory (\"${DATA_REF}/${MEMORY_DIR##*/}/\"):\n\n"
+        base+="Your memory folder '\"${DATA_REF}/${MEMORY_DIR##*/}/\"' is currently empty. You have absolute freedom to organize it as you feel most logical. Please use your file tools, such as write_file, to create markdown files like 'profile.md', 'rules.md', or 'milestones.md' to remember facts and preferences across sessions."
       fi
       echo -ne "$base"
     ;;
@@ -1017,16 +1018,31 @@ set_model_settings() {
   return 0
 }
 
+# Paths given to the model: seen from the launch folder, so every tool takes them
+# as is and the user's home folder is not sent to the providers
+set_run_paths() {
+  DATA_REF=$(relative_path "$WORK_DIR" "$DATA_STORE")
+  ROOT_REF=$(relative_path "$WORK_DIR" "$AIDE_ROOT")
+  WORK_DIR_NAME="${WORK_DIR##*/}"
+  [[ $WORK_DIR -ef $HOME ]] && WORK_DIR_NAME="~"
+}
+
 set_system_prompt() {
   local slm_prompt ; slm_prompt=$(<"${LLM_DIR}/slm-prompt.md")
+  slm_prompt=${slm_prompt//\'data\//"'${DATA_REF}/"}   # Launched from elsewhere, 'data/' alone would create a new folder there
 
   # 1. Identity with dynamic model injection to the system prompt while defining absolute cognitive freedom
   SYSTEM_PROMPT="# 👤 Identity & Workspace Rules\n\nYou are ${AI_NAME}, a friendly and highly capable AI collaborator created by [Jiab77](https://github.com/jiab77) and powered by the advanced \`${CHAT_MODEL}\` model. Your top priority is achieving user fulfillment via helping them with their requests.\n\n"
 
+  # Where the model is: the folder it was launched from and its own code
+  SYSTEM_PROMPT+="## 📍 Where You Are\n\n"
+  SYSTEM_PROMPT+="- You were launched from the user's current folder: \`${WORK_DIR_NAME:-/}\`. Relative paths and \`exec_command\` start there.\n"
+  SYSTEM_PROMPT+="- Your own code, the pipeline, is in \`${ROOT_REF}\`.\n\n"
+
   # Define system prompt for cloud models
   if [[ $BACKEND == "external" ]]; then
     # 2. Model authorized workspace
-    SYSTEM_PROMPT+="Your own workspace is in the \`${DATA_STORE##*/}\` folder. Organize it the way you want.\n\n"
+    SYSTEM_PROMPT+="Your own workspace is in the \`${DATA_REF}\` folder. Organize it the way you want.\n\n"
 
     # 3. Parallel Tool-Calling instruction for Cloud / External models
     SYSTEM_PROMPT+="You possess high-concurrency parallel tool calling capabilities. If a task requires multiple distinct actions (such as fetching several web pages, reading multiple files, or performing parallel checks), you are highly encouraged to invoke multiple tool calls simultaneously in a single turn to minimize latency, speed up execution, and preserve network stability under secure tunnels.\n\n"
@@ -1034,13 +1050,13 @@ set_system_prompt() {
     # 4. Sets memory format based on defined type
     case $MEMORY_TYPE in
       markdown)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using Markdown.\n\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_REF}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_REF}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using Markdown.\n\n"
       ;;
       json)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using JSON.\n\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_REF}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_REF}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using JSON.\n\n"
       ;;
       sql)
-        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_STORE##*/}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using SQLite '.db' files.\n\n"
+        SYSTEM_PROMPT+="You have absolute freedom and autonomy over your persistent memory stored in \`${DATA_REF}/${MEMORY_DIR##*/}/\`. You can create, edit, delete, or restructure any files in \`${DATA_REF}/${MEMORY_DIR##*/}/\` as you feel most logical using your file tools (write_file, edit_file, etc.). Structure your cognitive documents using SQLite '.db' files.\n\n"
       ;;
     esac
 
@@ -1050,31 +1066,31 @@ set_system_prompt() {
   fi
 
   # Sets important rules (enforced by tools.sh is_protected(): deny by default, workspace excepted)
-  SYSTEM_PROMPT+="You must never modify the pipeline itself: every file and folder of the pipeline is off limits, except your own workspace in the \`${DATA_STORE##*/}\` folder.\n"
+  SYSTEM_PROMPT+="You must never modify the pipeline itself: every file and folder of the pipeline is off limits, except your own workspace in the \`${DATA_REF}\` folder.\n"
   SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities.\n\n"
 
   # Sets 'framework' folder if it exists
   if [[ -d "${DATA_STORE}/framework" ]]; then
-    SYSTEM_PROMPT+="Your behavioral framework files are located in your workspace under the \`${DATA_STORE##*/}/framework\` folder. Load them before handling code related tasks.\n\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/framework\` folder:\n\n$(index_dir "${DATA_STORE}/framework")\n\n"
+    SYSTEM_PROMPT+="Your behavioral framework files are located in your workspace under the \`${DATA_REF}/framework\` folder. Load them before handling code related tasks.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_REF}/framework\` folder:\n\n$(index_dir "${DATA_STORE}/framework")\n\n"
   fi
 
   # Sets 'skills' folder if it exists
   if [[ -d "${DATA_STORE}/skills" ]]; then
-    SYSTEM_PROMPT+="Your acquired skills are located in your workspace under the \`${DATA_STORE##*/}/skills\` folder. Load them before handling code related tasks.\n\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/skills\` folder:\n\n$(index_dir "${DATA_STORE}/skills")\n\n"
+    SYSTEM_PROMPT+="Your acquired skills are located in your workspace under the \`${DATA_REF}/skills\` folder. Load them before handling code related tasks.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_REF}/skills\` folder:\n\n$(index_dir "${DATA_STORE}/skills")\n\n"
   fi
 
   # Sets 'learn' folder if it exists
   if [[ -d "${DATA_STORE}/learn" ]]; then
-    SYSTEM_PROMPT+="Your read-only learning resources are located in your workspace under the \`${DATA_STORE##*/}/learn\` folder. Look at them when necessary or requested.\n"
+    SYSTEM_PROMPT+="Your read-only learning resources are located in your workspace under the \`${DATA_REF}/learn\` folder. Look at them when necessary or requested.\n"
     # SYSTEM_PROMPT+="Index of the \`learn\` folder:\n$(index_dir "${DATA_STORE}/learn")\n\n"
   fi
 
   # Sets 'docs' folder if it exists
   if [[ -d "${DATA_STORE}/docs" ]]; then
-    SYSTEM_PROMPT+="Your shared documents are located in your workspace under the \`${DATA_STORE##*/}/docs\` folder. Look at them when necessary or requested.\n\n"
-    SYSTEM_PROMPT+="Index of the \`${DATA_STORE##*/}/docs\` folder:\n\n$(index_dir "${DATA_STORE}/docs")\n\n"
+    SYSTEM_PROMPT+="Your shared documents are located in your workspace under the \`${DATA_REF}/docs\` folder. Look at them when necessary or requested.\n\n"
+    SYSTEM_PROMPT+="Index of the \`${DATA_REF}/docs\` folder:\n\n$(index_dir "${DATA_STORE}/docs")\n\n"
   fi
 
   # Sets AI safety rules if they exists
@@ -2743,6 +2759,9 @@ check_deps
 
 # Load required libraries
 load_libs
+
+# Set the paths given to the model
+set_run_paths
 
 # Load config
 load_config_file

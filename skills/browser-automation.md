@@ -180,6 +180,7 @@ The browser lives for the whole pipeline session: the first `web_browse` call st
 
 * **Desktop:** a dedicated browser in incognito mode, with a temporary profile that is deleted when the session ends. Nothing is written to the user's own browser profile. `viewport` sets the size of the page itself (default 1280x800); in headful mode, the screen size is the limit.
 * **Android (Termux, through ADB):** one agent tab in the browser already running on the device, in that browser's default profile. `launch_mode` sets its window mode (`fullscreen` or `freeform`).
+* **Frozen browser on Android:** a hidden browser is frozen by Android and stops answering. Bring it back with `adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p <package>`. Still no answer: `adb shell am force-stop <package>`, on your own if you started it, after asking if the human did.
 
 While the browser lives, **cookies, localStorage, logins and DOM state persist across calls.** On desktop, changing `browser`, `headless`, `proxy` or `viewport` between calls restarts a clean browser and loses them: keep the same settings for every call of a multi-step flow.
 

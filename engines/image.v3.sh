@@ -9,7 +9,7 @@
 #
 # Author: Jiab77
 # Collaborator: Claude
-# Version: 0.3.0
+# Version: 0.3.1
 #
 # Contract:
 #   generate_image — prompt -> image; the last stdout line is the bare path
@@ -19,14 +19,14 @@
 #   chat-image              chat/completions with modalities [text, image]
 #   hf-image                JSON {inputs} POSTed to <endpoint>/<model> -> image bytes
 #   json-images-edit        JSON {model, prompt, image:{url: data URL}, aspect_ratio?}
-#   openai-images           JSON {model, prompt, size?, aspect_ratio?, output_format?}
+#   openai-images           JSON {model, prompt, size?, aspect_ratio?, output_format?, resolution?}
 #   openai-images-edit      multipart prompt, model, <image_field>, mask?, size?, output_format?
 #   openai-responses-image  Responses API with the image_generation tool
-#   openrouter-images       JSON {model, prompt, aspect_ratio?, input_references?}
+#   openrouter-images       JSON {model, prompt, aspect_ratio?, resolution?, input_references?}
 #   venice-images           Venice native generate (model constraints from the catalogue)
 #   venice-images-edit      Venice native edit (raw base64 image)
-# Accepted options come from the block: "options" (size, ratio, format) and
-# the optional "sizes", "ratios", "formats" lists; "params" are static extra
+# Accepted options come from the block: "options" (size, ratio, format, resolution)
+# and the optional "sizes", "ratios", "formats", "resolutions" lists; "params" are static extra
 # body fields; "variants_by"/"variants" pick another protocol per model.
 #
 # Dependencies: core.sh (keyring), engines/common.v3.sh, jq, curl, file,
@@ -71,6 +71,7 @@ Usage: image.v3.sh [edit] [--prompt TEXT] [options]
   --provider NAME --model ID
   --size WxH           Exact dimensions, where the provider block accepts 'size'
   --ratio W:H          Aspect ratio, where the provider block accepts 'ratio'
+  --resolution TIER    Resolution tier (1K, 2K...), where the provider block accepts 'resolution'
   --format FMT         Output format, where the provider block accepts 'format'
   --image FILE         Required for edit; PNG, JPEG or WebP
   --mask FILE          PNG with alpha, same dimensions (blocks with "mask": true)
@@ -206,7 +207,7 @@ img_v3_prepare_mask() {
 img_v3_option_allowed() { ev3_field_has options "$1"; }
 
 img_v3_options() {
-  local width height limit
+  local width height limit resolution
 
   if [[ -n $IMG_V3_SIZE ]]; then
     img_v3_option_allowed size || { img_v3_error "This provider takes no --size."; return 1; }
@@ -236,6 +237,23 @@ img_v3_options() {
     img_v3_option_allowed format || { img_v3_error "This provider takes no --format."; return 1; }
     if ev3_field_is_list formats; then
       ev3_field_has formats "$IMG_V3_FORMAT" || { img_v3_error "Format '$IMG_V3_FORMAT' not offered ($(ev3_field formats))."; return 1; }
+    fi
+  fi
+
+  if [[ -n $IMG_V3_RESOLUTION ]]; then
+    img_v3_option_allowed resolution || { img_v3_error "This provider takes no --resolution."; return 1; }
+    if ev3_field_is_list resolutions; then
+      # Sent the way the block spells it (xai: 1k, 2k)
+      resolution=$(jq -r --arg r "$IMG_V3_RESOLUTION" 'first(.resolutions[] | select(ascii_downcase == ($r | ascii_downcase))) // empty' <<< "$EV3_BLOCK")
+      [[ -n $resolution ]] || { img_v3_error "Resolution '$IMG_V3_RESOLUTION' not offered ($(ev3_field resolutions))."; return 1; }
+      IMG_V3_RESOLUTION="$resolution"
+    elif [[ -n $EV3_RECORD ]]; then
+      # Published per model in the catalogue (venice, openrouter)
+      resolution=$(jq -c '.model_spec.constraints.resolutions // .supported_parameters.resolution.values // []' <<< "$EV3_RECORD")
+      jq -e --arg r "$IMG_V3_RESOLUTION" 'index($r) != null' <<< "$resolution" >/dev/null || {
+        img_v3_error "Model '$IMG_V3_MODEL' does not accept the resolution '$IMG_V3_RESOLUTION' (accepted: $resolution)."
+        return 1
+      }
     fi
   fi
 
@@ -302,11 +320,13 @@ img_v3_build_request() {
         --rawfile p "$prompt" \
         --arg s "$IMG_V3_SIZE" \
         --arg r "$IMG_V3_RATIO" \
+        --arg t "$IMG_V3_RESOLUTION" \
         --arg f "$IMG_V3_FORMAT" \
         --argjson params "$params" '
         {model: $m, prompt: $p}
         + (if $s != "" then {size: $s} else {} end)
         + (if $r != "" then {aspect_ratio: $r} else {} end)
+        + (if $t != "" then {resolution: $t} else {} end)
         + (if $f != "" then {output_format: $f} else {} end)
         + $params
       ' > "$request"
@@ -355,10 +375,12 @@ img_v3_build_request() {
         --arg m "$IMG_V3_MODEL" \
         --rawfile p "$prompt" \
         --arg r "$IMG_V3_RATIO" \
+        --arg t "$IMG_V3_RESOLUTION" \
         --rawfile i "$reference" \
         --argjson params "$params" '
         {model: $m, prompt: $p}
         + (if $r != "" then {aspect_ratio: $r} else {} end)
+        + (if $t != "" then {resolution: $t} else {} end)
         + (if $i != "" then {input_references: [{type: "image_url", image_url: {url: $i}}]} else {} end)
         + $params
       ' > "$request"
@@ -368,11 +390,13 @@ img_v3_build_request() {
         --arg m "$IMG_V3_MODEL" \
         --rawfile p "$prompt" \
         --arg r "$IMG_V3_RATIO" \
+        --arg t "$IMG_V3_RESOLUTION" \
         --arg f "$IMG_V3_FORMAT" \
         --argjson params "$params" '
         {model: $m, prompt: $p}
         + $params
         + (if $r != "" then {aspect_ratio: $r} else {} end)
+        + (if $t != "" then {resolution: $t} else {} end)
         + (if $f != "" then {format: $f} else {} end)
       ' > "$request"
     ;;
@@ -504,14 +528,14 @@ img_v3_run() (
   local prompt='' input='' mask='' rc
   local IMG_V3_PROVIDER="${IMAGE_PROVIDER:-}"
   local IMG_V3_MODEL='' IMG_V3_PROTOCOL='' IMG_V3_ENDPOINT='' IMG_V3_CONSTRAINTS=''
-  local IMG_V3_SIZE='' IMG_V3_RATIO='' IMG_V3_FORMAT='' IMG_V3_PROMPT=''
+  local IMG_V3_SIZE='' IMG_V3_RATIO='' IMG_V3_FORMAT='' IMG_V3_RESOLUTION='' IMG_V3_PROMPT=''
   local IMG_V3_INPUT_W='' IMG_V3_INPUT_H='' IMG_V3_MIME='' IMG_V3_DEST=''
   local EV3_WORK='' EV3_DRY_RUN=false
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --help|-h) img_v3_help; return 0 ;;
-      --prompt|--image|--mask|--provider|--model|--size|--ratio|--format)
+      --prompt|--image|--mask|--provider|--model|--size|--ratio|--format|--resolution)
         [[ $# -ge 2 && -n $2 ]] || { img_v3_error "Missing value for $1."; return 1; }
         case "$1" in
           --prompt)   prompt="$2" ;;
@@ -522,12 +546,9 @@ img_v3_run() (
           --size)     IMG_V3_SIZE="$2" ;;
           --ratio)    IMG_V3_RATIO="$2" ;;
           --format)   IMG_V3_FORMAT="$2" ;;
+          --resolution) IMG_V3_RESOLUTION="$2" ;;
         esac
         shift 2
-      ;;
-      --resolution)
-        img_v3_error 'Resolution tiers are model-specific; use --size or --ratio instead.'
-        return 1
       ;;
       --dry-run) EV3_DRY_RUN=true; shift ;;
       --*) img_v3_error "Unknown option: $1"; return 1 ;;

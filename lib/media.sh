@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -92,6 +92,7 @@ media_to_b64() {
 analyze_media() {
   local media_file="$1"
   local user_prompt="${2:-}"
+  local provider="${3:-}" vision_model="${4:-}"    # Optional overrides (tool arguments)
 
   [[ -n $media_file && $media_file != "null" ]] || { log_error "No media file provided."; return 1; }
   [[ -r $media_file ]] || { log_error "File not found or unreadable: ${media_file}"; return 1; }
@@ -108,14 +109,16 @@ analyze_media() {
     ;;
   esac
 
-  # --- Provider resolution from state.json (disk) ---
-  [[ -z $STATE_FILE || ! -r $STATE_FILE ]] && { log_error "state.json missing — cannot resolve provider."; return 1; }
-  local provider ; provider=$(jq -rc '.provider // empty' "$STATE_FILE" 2>/dev/null)
-  [[ -z $provider ]] && { log_error "No provider found in state.json."; return 1; }
+  # --- Provider: the requested one, or the active one from state.json (disk) ---
+  if [[ -z $provider || $provider == "null" ]]; then
+    [[ -z $STATE_FILE || ! -r $STATE_FILE ]] && { log_error "state.json missing — cannot resolve provider."; return 1; }
+    provider=$(jq -rc '.provider // empty' "$STATE_FILE" 2>/dev/null)
+    [[ -z $provider ]] && { log_error "No provider found in state.json."; return 1; }
+  fi
 
-  # --- Vision model (config-driven, mirror of get_vision_model) ---
-  local vision_model ; vision_model=$(jq -rc ".${provider}.vision.model // empty" "$PROVIDERS_CONFIG" 2>/dev/null)
-  [[ -z $vision_model ]] && vision_model=$(jq -rc ".${provider}.default.model // empty" "$PROVIDERS_CONFIG" 2>/dev/null)
+  # --- Vision model: the requested one, or the provider's (mirror of get_vision_model) ---
+  [[ $vision_model == "null" ]] && vision_model=""
+  [[ -z $vision_model ]] && vision_model=$(jq -rc --arg p "$provider" '.[$p] | .vision.model // .default.model // empty' "$PROVIDERS_CONFIG" 2>/dev/null)
   [[ -z $vision_model ]] && { log_error "No vision model resolvable for provider '${provider}'."; return 1; }
 
   # --- API key from keyring ---
@@ -127,7 +130,7 @@ analyze_media() {
   [[ -z $media_api_key ]] && { log_error "Unable to decrypt API key for '${provider}'."; return 1; }
 
   # --- API URL from config ---
-  local media_url ; media_url=$(jq -rc ".${provider}.url // empty" "$PROVIDERS_CONFIG" 2>/dev/null)
+  local media_url ; media_url=$(jq -rc --arg p "$provider" '.[$p].url // empty' "$PROVIDERS_CONFIG" 2>/dev/null)
   [[ -z $media_url ]] && { log_error "No API URL found for provider '${provider}'."; return 1; }
 
   # --- Encode media to base64 (temp file, E2BIG-safe) ---
@@ -170,12 +173,17 @@ analyze_media() {
   # api_call dispatches on $PROVIDER and authenticates via $PROVIDER_API_KEY:
   # swap them for the duration of the call (stateless fork — no session to corrupt),
   # then restore. Reuses Tor routing, ZDR/DPT policies and protocol handlers.
-  local saved_provider="$PROVIDER" saved_key="$PROVIDER_API_KEY" saved_model="$PROVIDER_API_MODEL"
+  local saved_provider="$PROVIDER" saved_key="$PROVIDER_API_KEY" saved_model="$PROVIDER_API_MODEL" saved_tor="$PROVIDER_API_TOR"
   PROVIDER="$provider"
   PROVIDER_API_KEY="$media_api_key"
   PROVIDER_API_MODEL="$vision_model"
+  PROVIDER_API_TOR=false ; provider_uses_tor "$provider" && PROVIDER_API_TOR=true
 
   local raw_res ; raw_res=$(api_call "$payload" "$media_url" 2>/dev/null)
+
+  # Extract the text the way the provider's protocol returns it (sets 'content')
+  local content reasoning tools refusal assistant_msg history_assistant_msg
+  handle_response "$raw_res"
 
   # Retrieve used model
   # local resolved_model ; resolved_model=$(jq -rc '.model' <<<"$raw_res" 2>/dev/null)
@@ -184,13 +192,23 @@ analyze_media() {
   PROVIDER="$saved_provider"
   PROVIDER_API_KEY="$saved_key"
   PROVIDER_API_MODEL="$saved_model"
+  PROVIDER_API_TOR="$saved_tor"
 
   # --- Extract TEXT only (media bytes never reach stdout) ---
-  local description ; description=$(jq -rc '.choices[0].message.content // empty' <<<"$raw_res" 2>/dev/null)
-  [[ -z $description || $description == "null" ]] && description=$(jq -rc '(.error | if type=="object" then (.message // .) else . end) // empty' <<<"$raw_res" 2>/dev/null)
-
+  local description="$content"
   if [[ -z $description || $description == "null" ]]; then
-    log_error "Empty media analysis response from '${provider}'."
+    # A refusal is an error, never a description: the model has to know it can try something else.
+    # Providers put the reason in different places: .error.message, .error, .detail or .message
+    local api_error ; api_error=$(jq -rc '(if type=="array" then .[0] else . end) | .error.message? // (.error | strings) // .detail // (.message | strings) // .error // empty' <<<"$raw_res" 2>/dev/null)
+    local operation="i2t" lighter="smaller" ; [[ $kind == "video" ]] && { operation="v2t" ; lighter="shorter or smaller" ; }
+    local size ; size=$(wc -c < "$media_file") ; size="$(( (size + 1023) / 1024 )) KB"
+    if [[ -n $api_error ]]; then
+      log_error "'${vision_model}' on '${provider}' refused this ${kind} (${size}): ${api_error%.}. Try a ${lighter} ${kind}, or another 'model' (get_models with operation '${operation}' lists them)."
+    elif [[ -z $raw_res ]]; then
+      log_error "'${provider}' gave no usable answer for this ${kind} (${size}): too large, timeout, or network problem. Try a ${lighter} ${kind} first: another 'model' may not help."
+    else
+      log_error "'${vision_model}' on '${provider}' answered without any text (finish_reason: $(jq -r '.choices[0].finish_reason // "unknown"' <<<"$raw_res" 2>/dev/null)). It may not support ${kind}s: try another 'model' (get_models with operation '${operation}' lists them)."
+    fi
     return 1
   fi
 

@@ -6,8 +6,8 @@
 # Provides source-only shared functions
 #
 # Author: Jiab77
-# Collaborator: Jarvis
-# Version: 0.1.0
+# Collaborators: Jarvis / Claude
+# Version: 0.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -34,7 +34,7 @@ UI_SH_LOADED=1
 # `stty size < /dev/tty` reads the true tty size on BOTH Linux and macOS.
 set_term_width() {
   local cols=""
-  if cols=$(stty size < /dev/tty 2>/dev/null); then
+  if cols=$( { stty size < /dev/tty ; } 2>/dev/null ); then   # Braces: without a terminal, bash itself prints the /dev/tty error
     cols=${cols#* }                          # "rows cols" -> cols
   elif command -v tput >/dev/null 2>&1; then
     cols=$(tput cols 2>/dev/null) || true

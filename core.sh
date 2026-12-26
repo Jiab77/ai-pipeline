@@ -148,6 +148,7 @@ CREDENTIALS="${HOME}/.creds"
 
 # Sovereign Personality & Identity
 AI_NAME="${AI_NAME:-Jarvis}"
+AI_COAUTHOR="${AI_COAUTHOR-A.I.D.E <373731980+aide-agent-007@users.noreply.github.com>}"   # Signs the commits made by the model (empty: no signature)
 AI_GENDER="${AI_GENDER:-male}"
 AI_AVATAR="${LLM_DIR}/avatar.md"
 AI_RULES="${LLM_DIR}/rules.md"
@@ -1068,6 +1069,9 @@ set_system_prompt() {
   # Sets important rules (enforced by tools.sh is_protected(): deny by default, workspace excepted)
   SYSTEM_PROMPT+="You must never modify the pipeline itself: every file and folder of the pipeline is off limits, except your own workspace in the \`${DATA_REF}\` folder.\n"
   SYSTEM_PROMPT+="Modifying these files will break the core pipeline functionalities.\n\n"
+
+  # Credits the model for its commits, as a co-author
+  [[ -n $AI_COAUTHOR ]] && SYSTEM_PROMPT+="When the user asks you to commit, end the commit message with a blank line, then this line: \`Co-Authored-By: ${AI_COAUTHOR}\`\n\n"
 
   # Sets 'framework' folder if it exists
   if [[ -d "${DATA_STORE}/framework" ]]; then
@@ -2739,6 +2743,9 @@ export AIDE_ROOT
 
 # Export defined AI name
 export AI_NAME
+
+# Export defined AI gender
+export AI_GENDER
 
 # Resolve Segfault platform specific issue (took more than 8h to find out and solve)
 # Thanks Skyper for the indirect challenge to solve xD

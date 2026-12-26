@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.0.1
+# Version: 1.0.2
 #
 # Contract:
 #   nm_enc_stream — Encode stdin to Nightmare format on stdout.
@@ -64,7 +64,7 @@ NIGHTMARE_SH_LOADED=1
 nm_hex_enc_stream() { od -An -v -tx1 | tr -d ' \n'; }
 
 # Unhex: `printf '%b'` expands the \xNN escapes. Odd length or a non-hex
-# character = loud failure (see the header). Without the character check,
+# character = loud failure. Without the character check,
 # `printf '%b'` printed "\xzz" verbatim and returned 0: about half of the
 # legacy (plain base64) master keys then "decoded" as Nightmare.
 nm_hex_dec_stream() {
@@ -84,7 +84,8 @@ nm_hex_dec_stream() {
 # Encode: hex then base82 — the order of his `nightmarify`
 nm_enc_stream() { nm_hex_enc_stream | b82_enc_stream; }
 # Decode: base82 then unhex — the order of his `dreamify`
-nm_dec_stream() { b82_dec_stream | nm_hex_dec_stream; }
+# The subshell keeps pipefail local: invalid Base64 fails for every caller.
+nm_dec_stream() ( set -o pipefail; b82_dec_stream | nm_hex_dec_stream )
 
 # String API (convenience; text only, see base82's \0 warning)
 nm_encode() { printf '%s' "$1" | nm_enc_stream; }

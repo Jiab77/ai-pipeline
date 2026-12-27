@@ -99,6 +99,7 @@ ENG_DIR="${SCRIPT_DIR}/engines"
 PLUG_DIR="${SCRIPT_DIR}/plugins"
 TOOLS_HANDLER="${SCRIPT_DIR}/tools.sh"
 NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
+PET_HANDLER="${PLUG_DIR}/pet/pet.sh"
 IMG_HANDLER="${ENG_DIR}/image${ENGINE_VERSION}.sh"
 VID_HANDLER="${ENG_DIR}/video${ENGINE_VERSION}.sh"
 VOC_HANDLER="${ENG_DIR}/voice${ENGINE_VERSION}.sh"
@@ -1803,6 +1804,11 @@ route_request() {
 # Primary Inference Layer
 # -----------------------------------------------------------------------------
 
+# Shows a mood on the desktop character of the pet plugin, when there is one
+pet_react() {
+  if [[ -x $PET_HANDLER ]]; then "$PET_HANDLER" play "$1" </dev/null &>/dev/null & fi
+}
+
 send_message() {
   local start_time=$SECONDS
   local prompt="$1"
@@ -1931,7 +1937,12 @@ send_message() {
   log "\n${CLR_B_CYAN}${ICON_SEND} Sending query to ${target_desc}...${ANSI_RESET}"
 
   # Call the unified inference loop
-  run_inference_loop "$active_model" "$payload_messages" "all" "true" "stdout" "true" "" "$all_messages" "$start_time"
+  pet_react think
+  if run_inference_loop "$active_model" "$payload_messages" "all" "true" "stdout" "true" "" "$all_messages" "$start_time"; then
+    pet_react joy
+  else
+    pet_react cry
+  fi
 
   # Restore original provider if a vision fallback was used
   restore_temp_state

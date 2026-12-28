@@ -466,6 +466,7 @@ render_project_table() {
 # quotes, and in text only &amp; &lt; &gt; &nbsp; (plus &quot; in attributes).
 # Links and images are reduced to their text.
 html_to_markdown() {
+  # Hey CB, this part is for you mate! -- Enjoy :D
   awk '
     function decode(s) {
       gsub(/&lt;/, "<", s) ; gsub(/&gt;/, ">", s) ; gsub(/&quot;/, "\"", s)
@@ -579,6 +580,7 @@ html_to_markdown() {
       flush()
     }
   '
+  # End of CB shout-out
 }
 
 # --- SPECIALIZED API ROUTERS ---

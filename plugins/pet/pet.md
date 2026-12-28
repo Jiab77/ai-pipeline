@@ -7,7 +7,7 @@ The plugin only plays ready-made clips with `mpv`: no installation, no network, 
 ## Requirements
 
 - A graphical desktop. On Linux the window goes through X11 (XWayland under Wayland), because a Wayland window can neither place itself nor stay on top.
-- `mpv` built with the `libvpx-vp9` decoder, the one that keeps the transparency.
+- `mpv` 0.39 or later, built with the `libvpx-vp9` decoder, the one that keeps the transparency.
 - `socat` and `jq`, already used by the pipeline.
 - `xdotool`, only for walking (Linux).
 
@@ -38,9 +38,13 @@ sudo pacman -S mpv socat jq xdotool
 
 | Variable | Meaning |
 | --- | --- |
+| `PET_ENABLED` | `true`: starts with the chat (`false`) |
 | `PET_NAME` | Default character (`shell`) |
 | `PET_SIZE` | Height on screen in pixels (`420`, the size of the clips) |
-| `PET_WALK` | `true`: always start with `--walk` (`false`) |
+| `PET_WALK` | `true`: always start with `--walk` (`false`, but `true` when started by the chat) |
+
+> [!NOTE]
+> Set these variables in `config/cli.conf` file.
 
 Any script can call `play`, for example to know from afar how a long command ended:
 

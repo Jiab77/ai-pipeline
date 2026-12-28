@@ -25,7 +25,7 @@ set -o pipefail
 # -----------------------------------------------------------------------------
 
 PROJECT_URL="https://github.com/jiab77/ai-pipeline"
-AI_NAME="Jarvis"
+AI_NAME="A.I.D.E"
 BIN_NAME="aide"
 CLI_FILE="cli.sh"
 
@@ -33,6 +33,10 @@ CLI_FILE="cli.sh"
 BIN_DEPS=("git" "curl" "tor" "glow" "figlet" "awk" "sed" "openssl" "iconv" "jq" "htmlq" "websocat" "curl-impersonate" "socat" "ffmpeg" "ffprobe" "exiftool" "chafa" "file" "grep" "cut" "tr" "printf")
 BIN_DEPS_LINUX=("arecord")                        # Mic recording (Alt+V), desktop Linux only
 BIN_DEPS_TERMUX=("adb" "nmap" "termux-clipboard-get")    # termux-api provides the termux-* commands, nmap finds the wireless ADB port (web-browse)
+BIN_DEPS_WSL=("chromium")                         # web_browse: WSL comes without any Linux browser
+
+# Browsers web_browse can drive (same names as in tools/web-browse.sh): one of them is enough
+BROWSERS=("brave" "brave-browser" "brave-browser-stable" "chromium" "chromium-browser" "google-chrome" "google-chrome-stable" "google-chrome-beta" "chrome")
 
 # Commands that may be built with cargo when neither a package nor a prebuilt binary provides them
 # (any command listed in PREBUILTS below is tried as a prebuilt binary first)
@@ -145,7 +149,20 @@ is_termux() {
   return 1
 }
 
+is_wsl() {
+  [[ -n "${WSL_DISTRO_NAME:-}" ]] && return 0
+  [[ -r /proc/sys/kernel/osrelease && $(</proc/sys/kernel/osrelease) == *[Mm]icrosoft* ]]
+}
+
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
+
+has_browser() {
+  local cmd
+  for cmd in "${BROWSERS[@]}"; do
+    has_cmd "$cmd" && return 0
+  done
+  return 1
+}
 
 path_has() { [[ ":$ORIG_PATH:" == *":$1:"* ]]; }
 
@@ -219,11 +236,11 @@ show_banner() {
     figlet <<<"$AI_NAME"
   else
     cat << 'EOF'
-     _                  _
-    | | __ _ _ ____   _(_)___
- _  | |/ _` | '__\ \ / / / __|
-| |_| | (_| | |   \ V /| \__ \
- \___/ \__,_|_|    \_/ |_|___/
+    _      ___   ____   _____
+   / \    |_ _| |  _ \ | ____|
+  / _ \    | |  | | | ||  _|
+ / ___ \ _ | | _| |_| || |___
+/_/   \_(_)___(_)____(_)_____|
 
 EOF
   fi
@@ -297,6 +314,7 @@ set_pkg_candidates() {
     adb) PKG_CANDIDATES=("android-tools" "adb") ;;
     termux-clipboard-get) PKG_CANDIDATES=("termux-api") ;;
     arecord) PKG_CANDIDATES=("alsa-utils") ;;
+    chromium) PKG_CANDIDATES=("chromium" "chromium-browser") ;;   # Ubuntu: chromium-browser installs the snap
     iconv) PKG_CANDIDATES=("libc-bin" "glibc" "iconv" "libiconv") ;;
     cargo) PKG_CANDIDATES=("cargo" "rust") ;;
     curl-impersonate) PKG_CANDIDATES=("lexiforest/tap/curl-impersonate" "curl-impersonate") ;;   # Homebrew tap on macOS
@@ -306,7 +324,7 @@ set_pkg_candidates() {
 
 pkg_available() {
   case $PKG_MANAGER in
-    apt) apt-cache show "$1" >/dev/null 2>&1 ;;
+    apt) [[ -n $(apt-cache show "$1" 2>/dev/null) ]] ;;   # A name without a real package succeeds too, but prints nothing
     pacman) pacman -Si "$1" >/dev/null 2>&1 ;;
     brew) brew info --formula "$1" >/dev/null 2>&1 ;;
     *) return 1 ;;
@@ -324,6 +342,7 @@ resolve_pkg() {
         [[ $known == "$pkg" ]] && return 0
       done
       PKGS+=("$pkg")
+      [[ $pkg == "chromium-browser" ]] && PKGS+=("chromium-browser-l10n" "chromium-codecs-ffmpeg-extra")   # The set tested on WSL
       return 0
     fi
   done
@@ -372,6 +391,7 @@ resolve_deps() {
     termux) deps+=("${BIN_DEPS_TERMUX[@]}") ;;
     debian|arch|other) deps+=("${BIN_DEPS_LINUX[@]}") ;;
   esac
+  is_wsl && ! has_browser && deps+=("${BIN_DEPS_WSL[@]}")
 
   MISSING=() ; PKGS=() ; PREBUILT_PLAN=() ; CRATE_PLAN=() ; UNRESOLVED=() ; CARGO_USED=false
   for cmd in "${deps[@]}"; do

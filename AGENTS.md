@@ -40,7 +40,7 @@ The main responsibilities are intentionally separated:
 * `core.sh`: orchestration, provider integration, session state, and inference/tool loops
 * `config/`: runtime configuration, provider definitions and capabilities, and current session state
 * `tools.sh`: model-facing tool handlers and local dispatch
-* `tools/tools*.json`: contracts describing the tools exposed to the model
+* `config/tools*.json`: contracts describing the tools exposed to the model
 * `engines/`: native image, video, and voice engines
 * `lib/`: reusable source-only Bash primitives
 * `plugins/`: optional capabilities

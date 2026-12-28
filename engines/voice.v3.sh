@@ -9,11 +9,12 @@
 #
 # Author: Jiab77
 # Collaborator: Claude
-# Version: 0.3.0
+# Version: 0.3.1
 #
 # Contract:
 #   generate_speech         — text -> audio file ("Audio created: <path>")
 #   voice_replay_last_audio — replays the last audio (controller shortcut)
+#   voice_toggle_pause      — pauses / resumes the audio (controller shortcut)
 #
 # Protocols (voice.tts.protocol):
 #   openai-speech  JSON {model, input, voice?, response_format?} -> audio bytes
@@ -431,6 +432,29 @@ voice_v3_play() {
   return 0
 }
 
+# Is a sound playing or paused? Its process group goes to VOICE_V3_GROUP.
+voice_v3_active() {
+  VOICE_V3_GROUP=''
+  [[ -r ${TMPDIR:-/tmp}/voice.pid ]] && read -r VOICE_V3_GROUP < "${TMPDIR:-/tmp}/voice.pid"
+  [[ $VOICE_V3_GROUP =~ ^[0-9]+$ ]] && kill -0 -- "-$VOICE_V3_GROUP" 2>/dev/null
+}
+
+voice_v3_paused() { [[ $(ps -o stat= -p "$VOICE_V3_GROUP" 2>/dev/null) == T* ]]; }
+
+# TERM first: a paused group only receives it once awake.
+voice_v3_stop() { kill -TERM -- "-$VOICE_V3_GROUP" 2>/dev/null; kill -CONT -- "-$VOICE_V3_GROUP" 2>/dev/null; }
+
+# Plays a file in the background. 'set -m' gives it its own process group: the player
+# and the function trying them one by one are paused and stopped together.
+voice_v3_start() {
+  voice_v3_active && voice_v3_stop    # A new sound takes the place of the previous one
+  (
+    set -m
+    voice_v3_play "$1" </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "${TMPDIR:-/tmp}/voice.pid"
+  )
+}
+
 # ── Entry point ─────────────────────────────────────────────────────────────
 
 generate_speech() (
@@ -519,7 +543,7 @@ generate_speech() (
   printf 'Audio created: %s\n' "$destination"
 
   if [[ $play == true ]]; then
-    (voice_v3_play "$destination" >/dev/null 2>&1 & disown)
+    voice_v3_start "$destination"
   fi
   return 0
 )
@@ -529,6 +553,17 @@ generate_speech() (
 voice_replay_last_audio() {
   local last_audio=""
   local store="${DATA_STORE:-data}"
+
+  # One sound at a time
+  if voice_v3_active; then
+    if voice_v3_paused; then
+      echo -e "\r\033[K${CLR_B_YELLOW}${ICON_SPEAKER} [Audio paused... press Alt+K to resume]${ANSI_RESET}"
+    else
+      echo -e "\r\033[K${CLR_B_YELLOW}${ICON_SPEAKER} [Audio already playing]${ANSI_RESET}"
+    fi
+    sleep 0.7
+    return 0
+  fi
 
   # Replay last created audio file
   if [[ -r "${store}/audio/.last_audio" ]]; then
@@ -542,7 +577,7 @@ voice_replay_last_audio() {
 
   # Replay last created audio file discovered from previous step
   if [[ -n $last_audio && -r $last_audio ]]; then
-    (voice_v3_play "$last_audio" >/dev/null 2>&1 & disown)
+    voice_v3_start "$last_audio"
     echo -e "\r\033[K${CLR_B_CYAN}${ICON_SPEAKER} [Replaying audio...]${ANSI_RESET}"
     sleep 0.7
   else
@@ -550,6 +585,22 @@ voice_replay_last_audio() {
     sleep 0.7
   fi
 }
+
+voice_toggle_pause() {
+  if ! voice_v3_active; then
+    echo -e "\r\033[K${CLR_B_YELLOW}${ICON_WARNING} [Nothing playing]${ANSI_RESET}"
+  elif voice_v3_paused; then
+    kill -CONT -- "-$VOICE_V3_GROUP"
+    echo -e "\r\033[K${CLR_B_CYAN}${ICON_SPEAKER} [Audio resumed]${ANSI_RESET}"
+  else
+    kill -STOP -- "-$VOICE_V3_GROUP"
+    echo -e "\r\033[K${CLR_B_CYAN}${ICON_SPEAKER} [Audio paused... press Alt+K to resume]${ANSI_RESET}"
+  fi
+  sleep 0.7
+}
+
+# On exit: nobody could resume a paused sound.
+voice_stop_paused() { voice_v3_active && voice_v3_paused && voice_v3_stop; }
 
 # ── Composition root ────────────────────────────────────────────────────────
 

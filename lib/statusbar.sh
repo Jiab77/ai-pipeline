@@ -13,7 +13,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -39,6 +39,7 @@ STATUSBAR_SH_LOADED=1
 SBAR_PID=""          # poller background subshell PID
 SBAR_ACTIVE=false    # is the bar currently holding the last line?
 SBAR_LINE=0          # terminal row reserved for the bar (last line)
+SBAR_SIZE=""         # terminal size (rows cols) the bar was last drawn for
 SBAR_POLL="${SBAR_POLL:-1.5}"   # seconds between traffic samples
 SBAR_HOLD="${SBAR_HOLD:-0.9}"   # stdin hold: tor needs time for big replies
 SBAR_TMO="${SBAR_TMO:-3}"       # socat timeout (seconds)
@@ -140,24 +141,27 @@ statusbar_human() {  # $1=bytes  [$2=seconds]
 # state: user keystrokes between the two markers keep their position).
 statusbar_draw() {  # $1=down  $2=up  $3=total  $4=circuits  $5=progress%
   local dl=$1 ul=$2 sum=$3 cir=$4 prog=$5
+  statusbar_resize      # the poller is a subshell: it never sees what the WINCH trap changed
   local glyph='⬡'
   if [[ $prog -ge 100 ]]; then glyph='⬢'; fi
   local now ; now=$(date +%H:%M)
   local cols ; cols=$(statusbar_tty_cols)
-  printf '\0337\033[%d;1H\033[2K' "$SBAR_LINE"
-  if [[ $cols -lt 70 ]]; then
-    # Termux compact layout
-    printf '%b%s%b ▼%s ▲%s │ Σ%s │ ⚡%s │ %s' \
-      "$SBAR_C_MAIN" "$glyph" "$SBAR_C_RST" "$dl" "$ul" "$sum" "$cir" "$now"
-  else
-    # Desktop layout — segmented printf (multi-spec printf is a trap, 18/11)
-    printf '%b%s TOR%b  ▼ %s/s ▲ %s/s' "$SBAR_C_MAIN" "$glyph" "$SBAR_C_RST" "$dl" "$ul"
-    printf '%b │%b Σ %s'              "$SBAR_C_DIM" "$SBAR_C_RST" "$sum"
-    printf '%b │%b ⚡ %s circuits'    "$SBAR_C_ACC" "$SBAR_C_RST" "$cir"
-    printf '%b │%b ✅ %s%%'           "$SBAR_C_DIM" "$SBAR_C_RST" "$prog"
-    printf '%b │%b %s'                "$SBAR_C_DIM" "$SBAR_C_RST" "$now"
-  fi
-  printf '\0338'
+  # One single write: a resize or a keystroke cannot slip in the middle
+  local bar ; bar=$(
+    if [[ $cols -lt 90 ]]; then
+      # Compact layout (the desktop one needs up to 90 columns)
+      printf '%b%s%b ▼%s ▲%s │ Σ%s │ ⚡%s │ %s' \
+        "$SBAR_C_MAIN" "$glyph" "$SBAR_C_RST" "$dl" "$ul" "$sum" "$cir" "$now"
+    else
+      # Desktop layout — segmented printf (multi-spec printf is a trap, 18/11)
+      printf '%b%s TOR%b  ▼ %s/s ▲ %s/s' "$SBAR_C_MAIN" "$glyph" "$SBAR_C_RST" "$dl" "$ul"
+      printf '%b │%b Σ %s'              "$SBAR_C_DIM" "$SBAR_C_RST" "$sum"
+      printf '%b │%b ⚡ %s circuits'    "$SBAR_C_ACC" "$SBAR_C_RST" "$cir"
+      printf '%b │%b ✅ %s%%'           "$SBAR_C_DIM" "$SBAR_C_RST" "$prog"
+      printf '%b │%b %s'                "$SBAR_C_DIM" "$SBAR_C_RST" "$now"
+    fi
+  )
+  printf '\0337\033[?7l\033[%d;1H\033[2K%s\033[?7h\0338' "$SBAR_LINE" "$bar"      # ?7l: a bar too long is cut at the edge, not wrapped over itself
 }
 
 # Background poller: sample -> delta -> draw. NEVER dies on Tor hiccups
@@ -197,15 +201,20 @@ statusbar_chrome() {
 # Status Bar Lifecycle
 # -----------------------------------------------------------------------------
 
-# Re-position the scroll region after a terminal resize (WINCH hook).
-# The next poller frame repaints the bar at the new position — no forced redraw.
+# Follow a terminal resize: called by the WINCH trap, and before each frame of the poller
+# (bash runs no trap while a command is running, e.g. during a request).
+# The old bar is always below the cursor, wherever the terminal moved it: clear from there,
+# reserve the bottom lines again, and give the cursor back where it was.
 statusbar_resize() {
   [[ $SBAR_ACTIVE == true ]] || return 0
-  local lines
-  lines=$(statusbar_tty_lines) || return 0
-  SBAR_LINE=$lines
-  printf '\033[1;%dr' "$((SBAR_LINE - 1 - SBAR_PAD))"
-  statusbar_chrome                                      # clean separator between custom prompt and status bar
+  local size room i
+  size=$( { stty size < /dev/tty ; } 2>/dev/null )
+  [[ $size =~ ^[0-9]+\ [0-9]+$ && $size != "$SBAR_SIZE" ]] || return 0
+  SBAR_SIZE=$size ; SBAR_LINE=${size% *}
+  set_term_width
+  for (( i = 0; i < SBAR_PAD + 2; i++ )); do room+='\033D'; done    # \033D: one line down, same column, scrolls at the bottom
+  printf "\0337\033[r\0338${room}\033[$((SBAR_PAD + 2))A\0337\033[B\r\033[J\033[1;%dr\033[%d;1H%s\0338" \
+    "$((SBAR_LINE - 1 - SBAR_PAD))" "$((SBAR_LINE - 1))" "$(draw_symmetric_header "TOR" "${CLR_B_GREEN}" "${CLR_B_BLACK}")"
 }
 
 # Stop the poller and restore the terminal (scroll region + traps).
@@ -216,7 +225,7 @@ statusbar_stop() {
   fi
   SBAR_PID=""
   if [[ $SBAR_ACTIVE == true ]]; then
-    printf '\033[0;0r\033[s\033[1A\033[0J\033[u'
+    printf '\033[?7h\033[0;0r\033[s\033[1A\033[0J\033[u'
     SBAR_ACTIVE=false
   fi
   # Restore the handlers that were active before the bar (ui.sh / cli.sh)
@@ -251,6 +260,7 @@ statusbar_start() {
 
   # Reserve the last line: scroll region excludes it entirely
   SBAR_LINE=$lines
+  SBAR_SIZE=$( { stty size < /dev/tty ; } 2>/dev/null )
   printf '\n'                                           # fresh line below the banner (scrolls once if already at bottom)
   printf '\033[1;%dr' "$((SBAR_LINE - 1 - SBAR_PAD))"   # DECSTBM: top=1, bottom=prompt row (top;bottom!)
   printf '\033[%d;1H' "$((SBAR_LINE - 1 - SBAR_PAD))"   # park cursor on the prompt row (region bottom margin)

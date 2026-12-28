@@ -41,7 +41,7 @@ done
 cat > "$T/stub/apt-cache" <<'EOF'
 #!/bin/sh
 [ "$1" = show ] || exit 1
-case " $FAKE_AVAIL " in *" $2 "*) exit 0 ;; esac
+case " $FAKE_AVAIL " in *" $2 "*) echo "Package: $2" ; exit 0 ;; *" virtual:$2 "*) exit 0 ;; esac
 exit 100
 EOF
 
@@ -138,6 +138,9 @@ source <(sed '/^MODE="install"$/,$d' "$ROOT/install.sh")
 # real has_tty opens /dev/tty (the controlling terminal, even with stdin on
 # /dev/null), so every "no terminal" case asked the human and waited (2026-12-16)
 has_tty() { return 1; }
+# Same results when the tests themselves run on WSL
+# shellcheck disable=SC2329  # called by resolve_deps
+is_wsl() { return 1; }
 set +x
 
 PREBUILTS=(
@@ -199,6 +202,25 @@ ASSUME_YES=true ; set_cargo_cmd htmlq ; ASSUME_YES=false
 check "termux --yes: cargo-binstall --no-confirm" "${CARGO_CMD[*]}" "cargo-binstall --no-confirm htmlq"
 
 FAKE_AVAIL=""
+# WSL: Chromium for web_browse, unless a browser it can drive is already there
+# shellcheck disable=SC2329  # is_wsl is called by resolve_deps
+is_wsl() { return 0; }
+FAKE_AVAIL="$DEBIAN_AVAIL chromium"
+platform debian apt linux x86_64
+resolve_deps
+check "wsl without a browser: chromium is added" "${PKGS[*]: -1}" "chromium"
+printf "#!/bin/sh\n" > "$T/sys/brave-browser" ; chmod +x "$T/sys/brave-browser"
+resolve_deps
+check "wsl with another browser: nothing is added" "${PKGS[*]: -1}" "alsa-utils"
+rm -f "$T/sys/brave-browser"
+FAKE_AVAIL="$DEBIAN_AVAIL virtual:chromium chromium-browser chromium-browser-l10n chromium-codecs-ffmpeg-extra"
+resolve_deps
+check "wsl on Ubuntu: chromium is only a name there, chromium-browser and its two companions are the packages" "${PKGS[*]: -3}" "chromium-browser chromium-browser-l10n chromium-codecs-ffmpeg-extra"
+is_wsl() { return 1; }
+resolve_deps
+check "not wsl: the browser is left to the human" "${PKGS[*]: -1}" "alsa-utils"
+FAKE_AVAIL=""
+
 platform other "" linux x86_64
 resolve_deps
 check "unknown distro: prebuilts still used, the rest reported" "${#PREBUILT_PLAN[@]} ${UNRESOLVED[0]}" "3 tor"

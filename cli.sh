@@ -51,18 +51,35 @@ VOICE_RECORD_FILE=""
 # High-Fidelity Interactive Conversational Loop
 # -----------------------------------------------------------------------------
 
-run_chat() {
-  local backend_upper ; backend_upper=$(to_upper "$BACKEND")
-  local provider_upper ; provider_upper=$(to_upper "$PROVIDER")
-  local model_upper ; model_upper=$(to_upper "$CHAT_MODEL")
+# Keeps the whole input when Enter is pressed: 'read' only returns the first line of a pasted block
+save_input() { FULL_INPUT="$READLINE_LINE"; }
 
-  set_console_title "${SCRIPT_FILE}: Interactive Chat Mode."
-  show_banner
+# Bash before 4.4 (stock macOS) knows nothing about pasting: the first line of a block is sent at once
+# and the others are still waiting in the terminal. Adds them to the message.
+read_pasted_lines() {
+  local tty_state pasted
+  tty_state=$(stty -g 2>/dev/null) || return
+  stty -icanon -echo min 0 time 1
+  pasted=$(dd bs=65536 2>/dev/null)
+  stty "$tty_state"
+  [[ -n $pasted ]] && USER_MSG+=$'\n'"$pasted"
+}
 
-  if [[ $START_JARNET == true ]]; then
-    jarnet_start ; log  # Empty line
-  fi
+# Keyboard shortcuts and multi-lines pasting, in interactive TTY sessions only
+set_key_bindings() {
+  bind -x '"\C-x\C-v": voice_toggle_record' 2>/dev/null
+  bind '"\ev": "\C-x\C-v"' 2>/dev/null
+  bind -x '"\C-x\C-s": voice_replay_last_audio' 2>/dev/null
+  bind '"\es": "\C-x\C-s"' 2>/dev/null
+  bind -x '"\C-x\C-k": voice_toggle_pause' 2>/dev/null
+  bind '"\ek": "\C-x\C-k"' 2>/dev/null
+  bind 'set enable-bracketed-paste on' 2>/dev/null    # Allow multi-lines copy/pasting (normally :P)
+  bind -x '"\C-x\C-a": save_input' 2>/dev/null
+  bind '"\C-m": "\C-x\C-a\C-j"' 2>/dev/null         # Enter: save the whole input, then send it
+}
 
+# Show init state
+show_state() {
   log_info "Initializing chat context..."
   log_info "Active Backend: ${CLR_B_YELLOW}${backend_upper}${ANSI_RESET}"
   [[ $BACKEND == "external" ]] && log_info "Active Provider: ${CLR_B_YELLOW}${provider_upper}${ANSI_RESET}"
@@ -102,35 +119,58 @@ run_chat() {
   else
     log_info "Reasoning Display: ${CLR_B_RED}OFF${ANSI_RESET}"
   fi
-  if [[ ! $RUN_MODE == "chat" ]]; then
-    log_info "Working Mode: ${CLR_B_YELLOW}$(to_upper "$RUN_MODE")${ANSI_RESET}"
-  fi
+  [[ ! $RUN_MODE == "chat" ]] && log_info "Working Mode: ${CLR_B_YELLOW}$(to_upper "$RUN_MODE")${ANSI_RESET}"
   log_info "Memory Structure: ${CLR_B_YELLOW}$(to_upper "$(get_memory_structure)")${ANSI_RESET}"
-
+  if [[ $USE_TOR == true ]]; then
+    log_info "Tor Routing: ${CLR_B_GREEN}ON${ANSI_RESET}"
+  else
+    log_info "Tor Routing: ${CLR_B_YELLOW}OFF${ANSI_RESET}"
+  fi
   log_info "Conversation online. Type ${CLR_B_GREEN}/help${ANSI_RESET} to view commands."
+}
+
+# Initialize interface
+init_cli() {
+  # Set visible window title
+  set_console_title "${AI_NAME}: Interactive Chat Mode."
+
+  # Quite obvious :P
+  show_banner
+
+  # Loading JarNet when enabled
+  if [[ $START_JARNET == true ]]; then
+    jarnet_start ; log  # Empty line
+  fi
+
+  # Quite obvious too :D
+  show_state
 
   # Enable voice keyboard shortcuts in interactive TTY sessions
-  # FIXME: Should probably move that to a dedicated function at some point
-  if [[ -t 0 ]]; then
-    bind -x '"\C-x\C-v": voice_toggle_record' 2>/dev/null
-    bind '"\ev": "\C-x\C-v"' 2>/dev/null
-    bind -x '"\C-x\C-s": voice_replay_last_audio' 2>/dev/null
-    bind '"\es": "\C-x\C-s"' 2>/dev/null
-    bind 'set enable-bracketed-paste on' 2>/dev/null    # Allow multi-lines copy/pasting (normally :P)
-  fi
-
-  # Custom user prompt
-  local custom_prompt ; custom_prompt="$(printf '\n\001%s\002%sUser\001%s\002 \001%s\002❯\001%s\002 ' "${CLR_B_GREEN}" "${ICON_USER}" "${ANSI_RESET}" "${CLR_B_BLACK}" "${ANSI_RESET}")"
+  [[ -t 0 ]] && set_key_bindings
 
   # Tor status bar — pure Bash, silent degrade (no Tor, no bar)
-  if [[ $STATUS_BAR == "on" || $STATUS_BAR == "ON" ]]; then
-    statusbar_enable
-  fi
+  [[ $STATUS_BAR == "on" || $STATUS_BAR == "ON" ]] && statusbar_enable
+}
+
+run_chat() {
+  local backend_upper ; backend_upper=$(to_upper "$BACKEND")
+  local provider_upper ; provider_upper=$(to_upper "$PROVIDER")
+  local model_upper ; model_upper=$(to_upper "$CHAT_MODEL")
+  local custom_prompt ; custom_prompt="$(printf '\n\001%s\002%sUser\001%s\002 \001%s\002❯\001%s\002 ' "${CLR_B_GREEN}" "${ICON_USER}" "${ANSI_RESET}" "${CLR_B_BLACK}" "${ANSI_RESET}")"
+
+  # Init visual interface
+  init_cli
 
   # Magic loop :P
   while true; do
     # Handle user message and keys with the custom prompt
+    FULL_INPUT=""
     read -e -p "$custom_prompt" -r USER_MSG
+    if [[ $FULL_INPUT == *$'\n'* ]]; then
+      USER_MSG="$FULL_INPUT"
+    elif [[ -t 0 ]] && (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404 )); then
+      read_pasted_lines
+    fi
 
     # Skip processing if empty input
     [[ -z $USER_MSG ]] && continue

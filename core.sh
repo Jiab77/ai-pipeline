@@ -44,6 +44,7 @@ HEARTBEAT_THRESHOLD=15
 
 # Settings
 DETECT_MODE="${DETECT_MODE:-off}"                                   # Visual feedback auto-detection (images|videos|all|off)
+DETECT_MAX="${DETECT_MAX:-10}"                                      # Most files sent by the auto-detection for one message
 REASONING_EFFORT_LEVELS=(none minimal low medium high xhigh max)    # Reasoning effort levels accepted by /effort and --effort, lowest first
 REASONING_EFFORT="${REASONING_EFFORT:-medium}"                      # Set default reasoning effort (none|minimal|low|medium|high|xhigh|max)
 REASONING_DISPLAY="${REASONING_DISPLAY:-on}"                        # Set default reasoning display (on|off)
@@ -97,13 +98,6 @@ LLM_DIR="${AIDE_ROOT}/llm"
 LIB_DIR="${SCRIPT_DIR}/lib"
 ENG_DIR="${SCRIPT_DIR}/engines"
 PLUG_DIR="${SCRIPT_DIR}/plugins"
-TOOLS_HANDLER="${SCRIPT_DIR}/tools.sh"
-NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
-PET_HANDLER="${PLUG_DIR}/pet/pet.sh"
-IMG_HANDLER="${ENG_DIR}/image${ENGINE_VERSION}.sh"
-VID_HANDLER="${ENG_DIR}/video${ENGINE_VERSION}.sh"
-VOC_HANDLER="${ENG_DIR}/voice${ENGINE_VERSION}.sh"
-SPE_HANDLER="${ENG_DIR}/speech${ENGINE_VERSION}.sh"
 WEB_SERVER="${AIDE_ROOT}/web/server.php"
 SCRIPT_CONFIG="${CONFIG_DIR}/${SCRIPT_NAME}.conf"
 MODELS_CONFIG="${CONFIG_DIR}/models.json"
@@ -113,6 +107,15 @@ PROVIDERS_CONFIG="${PROVIDERS_CONFIG:-${CONFIG_DIR}/providers${ENGINE_VERSION}.j
 STATE_FILE="${CONFIG_DIR}/state.json"
 MESSAGES_FILE="${DATA_STORE}/messages.json"
 CORE_ENGINES=("image" "video" "voice" "speech")
+CORE_HANDLERS=(
+  "tools"               # TBD
+  "image"               # TBD
+  "video"               # TBD
+  "voice"               # TBD
+  "speech"              # TBD
+  "jarnet"              # TBD
+  "pet"                 # For testing only -- goal is to be loaded by 'core.sh' or 'cli.sh' like 'CORE_HANDLERS+=("pet")'
+)
 LIB_DEPS=(              # Orders matter!
   "helpers"             # Global helpers
   "ui"                  # UI
@@ -148,6 +151,9 @@ PBKDF_ITERATIONS=500000
 CREDENTIALS="${HOME}/.creds"
 
 # Sovereign Personality & Identity
+PET_ENABLED="${PET_ENABLED:-false}"
+PET_NAME="${PET_NAME:-shell}"
+PET_WALK="${PET_WALK:-true}"
 AI_NAME="${AI_NAME:-Jarvis}"
 AI_COAUTHOR="${AI_COAUTHOR-A.I.D.E <373731980+aide-agent-007@users.noreply.github.com>}"   # Signs the commits made by the model (empty: no signature)
 AI_GENDER="${AI_GENDER:-male}"
@@ -287,6 +293,12 @@ cleanup_the_mess() {
 
   # Kill running background services
   if [[ $KILL_ON_EXIT == true ]]; then
+    # Closing a paused sound
+    [[ $(type -t voice_stop_paused) == function ]] && voice_stop_paused
+
+    # Closing the new AI pet plugin, only when this session started it
+    [[ $PET_STARTED == true ]] && "$PET_HANDLER" stop &>/dev/null
+
     # Killing JarNet service
     [[ -x $NET_HANDLER ]] && "$NET_HANDLER" down &>/dev/null
 
@@ -349,6 +361,23 @@ show_tool_header() {
   log "   ${CLR_B_YELLOW}Identifier :${ANSI_RESET} ${CLR_B_WHITE}${name}${ANSI_RESET}"
   log "   ${CLR_B_YELLOW}Arguments  :${ANSI_RESET} ${CLR_DIM}${args}${ANSI_RESET}"
   log "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}\n"
+}
+
+# Define core handlers
+set_core_handlers() {
+  local h
+  for h in "${CORE_HANDLERS[@]}"; do
+    case $h in
+       tools) TOOLS_HANDLER="${SCRIPT_DIR}/tools.sh" ;;
+       image) IMG_HANDLER="${ENG_DIR}/image${ENGINE_VERSION}.sh" ;;
+       video) VID_HANDLER="${ENG_DIR}/video${ENGINE_VERSION}.sh" ;;
+       voice) VOC_HANDLER="${ENG_DIR}/voice${ENGINE_VERSION}.sh" ;;
+      speech) SPE_HANDLER="${ENG_DIR}/speech${ENGINE_VERSION}.sh" ;;
+      jarnet) NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh" ;;
+         pet) PET_HANDLER="${PLUG_DIR}/pet/pet.sh" ;;
+           *) error "Unknown handler defined: $h" ;;
+    esac
+  done
 }
 
 # Load required engines
@@ -437,10 +466,6 @@ is_termux() {
   [[ -n "${TERMUX_VERSION:-}" ]] && return 0
   [[ -d "/data/data/com.termux" ]] && return 0
   return 1
-}
-
-set_console_title() {
-  echo -ne "\033]0;$1\007" >&2
 }
 
 get_datetime() {
@@ -1343,6 +1368,7 @@ run_inference_loop() {
   # Non-local vars
   # reasoning content refusal tools assistant_msg
   loop_errors=0
+  local detect_sent=0 detect_skipped=0
 
   # Build the dynamic tools payload based on the tools_option constraint
   if [[ "$tools_option" == "all" ]]; then
@@ -1393,6 +1419,7 @@ run_inference_loop() {
     fi
 
     # Show dynamic spinner while waiting for network response
+    set_console_busy on
     [[ $USE_ANIMATE == true ]] && start_anim "dots" "${CLR_B_MAGENTA}${ICON_BRAIN} Thinking${ANSI_RESET}"
 
     # Handle received response
@@ -1400,6 +1427,7 @@ run_inference_loop() {
 
     # Stop spinner and clear line as soon as response arrives
     [[ $USE_ANIMATE == true ]] && stop_anim
+    set_console_busy off
 
     # Handle empty responses
     if [[ -z $raw_res || $raw_res == "null" ]]; then
@@ -1547,7 +1575,7 @@ run_inference_loop() {
         iconv -f UTF-8 -t UTF-8 -c "$TOOLS_OUTPUT" > "${TOOLS_OUTPUT}.clean" 2>/dev/null && mv "${TOOLS_OUTPUT}.clean" "$TOOLS_OUTPUT"
 
         # Accumulate generated media during this tool call
-        # DETECT_MODE drives the extension class: images (default) | videos | all | off
+        # DETECT_MODE drives the extension class: off (default) | images | videos | all
         local detect_ext_re="png|jpg|jpeg|webp|gif"
         case $DETECT_MODE in
           off)    detect_ext_re="" ;;   # stop automatic media detection
@@ -1591,7 +1619,12 @@ run_inference_loop() {
         active_model="$VISION_MODEL"    # Set new model based on main provider or defined fallback provider
         log ; log_brain "Autonomous Multimodal Vision activated using: ${CLR_B_YELLOW}${active_model}${ANSI_RESET}"
         # log ; log_brain "Autonomous Multimodal Vision activated.${ANSI_RESET}"
+        detect_skipped=0
         for media_path in "${detected_medias[@]}"; do
+          # The files of every round stay in the payload: the limit is for the whole message
+          (( detect_sent >= DETECT_MAX )) && { ((detect_skipped++)) ; continue ; }
+          ((detect_sent++))
+
           # Resolve media kind via get_mime_type: the mime tells image vs video,
           local media_mime media_type
           media_mime=$(get_mime_type "$media_path")
@@ -1626,6 +1659,14 @@ run_inference_loop() {
             )
           fi
         done
+
+        # Tell the human and the model what was left out
+        if (( detect_skipped > 0 )); then
+          log_warn "Automatic feed limited to ${DETECT_MAX} files per message: ${detect_skipped} not sent."
+          payload_messages=$(jq -rc --arg msg "[Automatic feed limited to ${DETECT_MAX} files per message: ${detect_skipped} not shown. Open the ones you need with read_image or read_video.]" \
+            '. + [{role: "user", content: $msg}]' <<<"$payload_messages"
+          )
+        fi
       fi
 
     else
@@ -1804,9 +1845,15 @@ route_request() {
 # Primary Inference Layer
 # -----------------------------------------------------------------------------
 
+# Starts the desktop character of the pet plugin, when it is enabled
+pet_start() {
+  [[ -x $PET_HANDLER ]] || return
+  "$PET_HANDLER" start </dev/null >/dev/null && PET_STARTED=true
+}
+
 # Shows a mood on the desktop character of the pet plugin, when there is one
 pet_react() {
-  if [[ -x $PET_HANDLER ]]; then "$PET_HANDLER" play "$1" </dev/null &>/dev/null & fi
+  [[ -x $PET_HANDLER ]] && "$PET_HANDLER" play "$1" </dev/null &>/dev/null &
 }
 
 send_message() {
@@ -1959,7 +2006,7 @@ send_message() {
 # -----------------------------------------------------------------------------
 
 serve() {
-  set_console_title "${SCRIPT_FILE}: Server Mode."
+  set_console_title "${AI_NAME}: Server Mode."
   case $SERVER_MODE in
     ollama)
       log_info "Starting Ollama Server..."
@@ -2049,7 +2096,7 @@ run_one_shot_pipeline() {
   local architect_plan coder_judgement simple_prompt compare_prompt
   local returned_code intent context_data
 
-  set_console_title "${SCRIPT_FILE}: Pipeline Mode."
+  set_console_title "${AI_NAME}: Pipeline Mode."
   log_section "PIPELINE MODE ACTIVATED"
   log_info "Active Backend: ${CLR_B_YELLOW}${backend_upper}${ANSI_RESET}"
   [[ $BACKEND == "external" ]] && log_info "Active Provider: ${CLR_B_YELLOW}${provider_upper}${ANSI_RESET}"
@@ -2304,7 +2351,7 @@ run_agent() {
   local last_consolidation ; last_consolidation=$(date +%s)
   local user_input=""
 
-  set_console_title "${SCRIPT_FILE}: Autonomous Agent Mode (JarNet & Memory)."
+  set_console_title "${AI_NAME}: Autonomous Agent Mode (JarNet & Memory)."
 
   log
   log "${CLR_B_CYAN}══════════════════════════════════════════════════════════════════════${ANSI_RESET}"
@@ -2689,7 +2736,8 @@ init_core() {
   create_local_data_store
 
   # Setup core
-  set_console_title "${SCRIPT_FILE}: Initializing..."
+  set_core_handlers
+  set_console_title "${AI_NAME}: Initializing..."
   set_listen_interface
   set_keep_alive
   set_cpu_cores
@@ -2743,6 +2791,9 @@ init_core() {
     fi
   fi
 
+  # Start new AI pet plugin (if enabled)
+  [[ ( $RUN_MODE == "chat" || $RUN_MODE == "auto" ) && $PET_ENABLED == true ]] && pet_start
+
   # Download models when necessary
   [[ ! $BACKEND == "external" && ! $RUN_MODE == "server" ]] && PULL_MODELS=true
   [[ $PULL_MODELS == true ]] && download_local_models
@@ -2755,11 +2806,11 @@ init_core() {
 # Export project root
 export AIDE_ROOT
 
-# Export defined AI name
-export AI_NAME
+# Export defined AI name / gender
+export AI_NAME AI_GENDER
 
-# Export defined AI gender
-export AI_GENDER
+# Export defined pet name / state
+export PET_NAME PET_SIZE PET_WALK
 
 # Resolve Segfault platform specific issue (took more than 8h to find out and solve)
 # Thanks Skyper for the indirect challenge to solve xD
@@ -2796,6 +2847,9 @@ set_term_width
 # Set temp dir and files
 set_temp_dir
 set_temp_files
+
+# Set core handlers to be consumed
+set_core_handlers
 
 # Detect window resize
 trap set_term_width WINCH

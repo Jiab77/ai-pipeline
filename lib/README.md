@@ -26,6 +26,7 @@ The libraries come in two families:
 | [`memory.sh`](memory.sh) | Core | LLM memory management: self-architecture generation, memory bootstrapping, index scanning, consolidation, and heartbeat triggering. |
 | [`history.sh`](history.sh) | Core | LLM history management: normalization, healing of poisoned history files, and persistence. |
 | [`backend.sh`](backend.sh) | Core | LLM transport layer: the complete `api_call` family — per-protocol handlers (`completions`, `responses`, `messages`), error/response handling, and tool result building. |
+| [`statusbar.sh`](statusbar.sh) | Core | Tor status bar on the last line of the terminal: traffic, circuits, startup progress (`statusbar_enable`, `statusbar_stop`). |
 | [`apps.sh`](apps.sh) | Core | External managed apps launcher: exports provider credentials as app-specific environment variables, then `exec`s the app. |
 
 ## Loading

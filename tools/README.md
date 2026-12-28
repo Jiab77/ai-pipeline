@@ -2,7 +2,7 @@
 
 The tools subsystem provides the AI agent with a safe, deterministic interface to interact with its workspace, discover live runtime models, control web automation, synthesize/transcribe multimodal media, and communicate peer-to-peer over Tor.
 
-The architecture separates execution from declarative contracts: schemas reside in declarative JSON files under `tools/`, while the dispatcher resides directly at the project root as `tools.sh`.
+The architecture separates execution from declarative contracts: schemas reside in declarative JSON files under `config/`, while the dispatcher resides directly at the project root as `tools.sh`.
 
 ---
 
@@ -14,12 +14,13 @@ AI Pipeline (Repository Root)
 │
 └── config/                 # 🛠️ Auxiliary Tools Schemas
 │   ├── tools.json          # Master Tool Schemas (40 tools - Cloud/Advanced backends)
-│   ├── tools-light.json    # Streamlined Tool Schemas (37 tools - Frugal/Local SLMs)
+│   ├── tools-light.json    # Streamlined Tool Schemas (36 tools - Frugal/Local SLMs)
+│   ├── tools-lumo.json     # Native tools of Lumo (Proton)
 │
 └── tools/                  # 🛠️ Auxiliary Tools Binaries
     ├── web-fetch.sh        # Fast, headless static scraper & Markdown extractor via Tor
     ├── web-browse.sh       # Stateless Chrome DevTools Protocol (CDP) WebSocket browser automation
-    ├── showcast.sh         # Terminal cast and visualization helper
+    ├── showcast.sh         # Records terminal demonstrations (asciinema)
     ├── vercel-free-update.sh # Refreshes the vercel_free provider model list (config/vercel-free-models.json)
     └── README.md           # This documentation
 ```
@@ -34,11 +35,12 @@ The root **`tools.sh`** dispatcher is loaded dynamically by `core.sh`. It interc
 * **Deterministic File Manipulation**:
   * `read_file`: Zero-fork bounded reading with dynamic `awk`, immune to missing trailing newlines.
   * `edit_file`: Atomic, line-based multi-hunk replacement/deletion/insertion applied in reverse order.
+  * `apply_diff`: Applies a patch, with the same protections.
   * `write_file`: Atomic write with recursive directory creation.
-* **Sovereign Safety Boundaries**: Strictly enforces execution constraints (Rules §1–§6):
-  * Blocks traversal outside authorized project paths.
-  * Forbids unauthorised package manager invocations (`npm`, `pip`, `apt`, `brew`, etc.).
-  * Protects core engine scripts (`cli.sh`, `core.sh`, `tools.sh`, `config/`, etc.) from self-modification.
+* **Safety Boundaries**:
+  * `write_file`, `edit_file` and `apply_diff` refuse every file of the running pipeline (scripts, `config/`, `lib/`, `engines/`, keys…) except its workspace, `data/`. Links and `../` are resolved first.
+  * `exec_command` blocks the direct launch of the core scripts, has a time limit, and puts the pipeline logs back if a command removes them. It runs any other command.
+  * Package managers (`npm`, `pip`, `apt`, `brew`…) are forbidden by the rules given to the model (`llm/rules.md`), not blocked by the dispatcher.
 
 ---
 
@@ -54,7 +56,7 @@ A fast, headless browser controller operating via Chrome DevTools Protocol (CDP)
 * **Stateless One-Shot Model**: Instead of heavy frameworks (Puppeteer/Playwright), opens an ephemeral WebSocket connection per command, transmits a single JSON-RPC packet, extracts the DOM/screenshot, and disconnects immediately.
 * **Hermetic Process Binding**: Chrome/Chromium is bound to the local Tor proxy at startup, preventing clearnet IP leaks.
 
-### 3. `vercel-free-update.sh` (`vercel_free` P rovider Model List)
+### 3. `vercel-free-update.sh` (`vercel_free` Provider Model List)
 The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the monthly free credit covers; only the web models page does ("Free Credit" filter). This script reads that page with `web-browse.sh` and writes the model ids to `config/vercel-free-models.json`.
 * **Readers**: `get_provider_models` in `core.sh` keeps only the listed models for `vercel_free` (routing and `/models`); the v3 engines narrow their catalogue with the same file (`values_file` in `config/providers.v3.json`). No list means no `vercel_free` model.
 * **Safe refresh**: the current list is kept when the filter is not applied, a row lacks the free credit mark, the page was not read to the end, no model was found, or the new list is less than half of the current one (`--force` accepts it).
@@ -63,22 +65,24 @@ The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the mon
 
 ---
 
-## 📊 Declarative Schemas (`tools/*.json`)
+## 📊 Declarative Schemas (`config/tools*.json`)
 
 Tool definitions act as the single source of truth for the agent's capability surface:
 
 1. **`tools.json` (Master Suite — 40 tools)**:
-   * **Filesystem & Discovery (5)** : `read_file`, `write_file`, `edit_file`, `file_glob_search`, `grep_search`.
+   * **Filesystem (6)** : `read_file`, `write_file`, `edit_file`, `apply_diff`, `file_glob_search`, `grep_search`.
    * **Web & Search (3)** : `web_search`, `web_fetch`, `web_browse`.
    * **Multimodal Media (6)** : `create_image`, `edit_image`, `read_image`, `create_video`, `read_video`, `create_avatar`.
    * **Voice & Speech (2)** : `speak` (TTS), `transcribe` (STT).
-   * **System & Discovery (4)** : `exec_command`, `get_datetime`, `get_state`, `get_providers`, `get_models`.
-   * **JARNET P2P Networking (9)** : `jarnet_who`, `jarnet_status`, `jarnet_up`, `jarnet_down`, `jarnet_check`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_peer_add`.
+   * **System & Discovery (6)** : `exec_command`, `exec_shell_command` (alias), `get_datetime`, `get_state`, `get_providers`, `get_models`.
+   * **Tor (2)** : `get_current_address`, `get_new_address`.
+   * **JARNET P2P Networking (10)** : `jarnet_who`, `jarnet_status`, `jarnet_up`, `jarnet_down`, `jarnet_check`, `jarnet_wait`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_peer_add`.
+   * **Desktop (5)** : `desktop_start`, `desktop_status`, `desktop_actions`, `desktop_capture`, `desktop_stop`.
 
-2. **`tools-light.json` (Frugal Suite — 37 tools)**:
+2. **`tools-light.json` (Frugal Suite — 36 tools)**:
    * Optimized for Small Language Models (SLMs) and constrained context windows.
-   * Excludes raw shell execution parameters to keep prompts compact and minimize prompt hallucination on smaller parameter sizes.
+   * Leaves out `edit_file`, `apply_diff`, `grep_search` and `jarnet_wait`.
 
 ---
 
-*Authored and hardened by Jiab77 and Jarvis.*
+*Authored and hardened by Jiab77, Jarvis and Claude.*

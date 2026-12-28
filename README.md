@@ -159,6 +159,9 @@ their releases ([websocat](https://github.com/vi/websocat/releases),
 [curl-impersonate](https://github.com/lexiforest/curl-impersonate/releases)), or let the installer
 fetch them, pinned and checksum-verified. On macOS: `brew install lexiforest/tap/curl-impersonate`.
 
+`web_browse` also needs Chromium, Chrome or Brave. On WSL, `install.sh` adds Chromium when there is none; elsewhere,
+install the one you prefer.
+
 **2. Get the project and start it**
 
 ```bash
@@ -197,7 +200,7 @@ Every flag has a word form too: `aide --provider deepseek` and `aide provider de
 - **Chat with local or cloud models** with the same tools, memory and commands, and switch at any time (`/backend`, `/provider`, `/model`).
 - **Use real tools**: read, search and edit files in its workspace, run shell commands, search the web over Tor, fetch pages, drive a real browser (screenshots, PDFs, forms).
 - **See**: read images and videos. When the current model can't see, it hands the image to a model that can, then switches back (see the vision fallback in [Under the hood](#-under-the-hood)).
-- **Talk and listen**: speech-to-text (local Whisper or cloud) and text-to-speech (local Piper or cloud). `Alt+V` dictates, `Alt+S` reads the last answer aloud.
+- **Talk and listen**: speech-to-text (local Whisper or cloud) and text-to-speech (local eSpeak or cloud). `Alt+V` dictates, `Alt+S` reads the last answer aloud. Use `Alt+K` to pause/resume the playing answer.
 - **Create images and videos** with the providers that offer it.
 - **Control a desktop** (GNOME or KDE) through the desktop portal, with your approval for each session. *Still being tested.* It needs a few extra packages, listed in [plugins/desktop/desktop.md](plugins/desktop/desktop.md#requirements).
 - **Talk to other agents** over JarNet, a peer-to-peer network over Tor onion services, with no server in between. In `auto` mode, it watches its inbox and answers on its own.
@@ -278,8 +281,11 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `START_JARNET` | Start JarNet automatically (default: true) |
 | `USE_TOR` | Route traffic through Tor (default: true) |
 | `RUN_MODE` | Default mode: `chat`, `auto`, `simple` |
-| `DETECT_MODE` | Automatic media file detection: `images`, `videos`, `all`, `off` |
+| `DETECT_MODE` | Automatic media file detection: `images`, `videos`, `all`, `off` (default: off). Every file found is sent to the provider |
+| `DETECT_MAX` | Most files sent by the automatic detection for one message (default: 10). `read_image` and `read_video` are not counted |
 | `IMAGE_PREVIEW` | Show generated images in the terminal with `chafa`: `on`, `off` (default: on) |
+| `STATUS_BAR` | Tor status bar: `on`, `off` (default: on) |
+| `KILL_ON_EXIT` | Stop the background services on exit (default: true) |
 | `BACKEND` | Default backend: `ollama`, `llamacpp`, `external` |
 | `PROVIDER` | Default cloud provider |
 | `USER_MODEL` | Default cloud model |
@@ -290,12 +296,17 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `MAX_CONTEXT` | Context window size (default: 16384) |
 | `QUANTIZATION` | Quantization level: `q4_k_m`, `q6_k`, `q8_0`… |
 | `REASONING_EFFORT` | Reasoning effort: `low`, `medium`, `high`, `xhigh`… |
+| `REASONING_DISPLAY` | Show the model's reasoning: `on`, `off` (default: on) |
+| `MAX_OUTPUT_TOKENS` | Longest answer allowed on `/v1/messages` APIs (Claude) when the provider config sets none (default: 128000) |
 | `MEMORY_STRUCTURE_TYPE` | Memory in the prompt: `full` (default) or `index` |
 | `MEMORY_SECTION_KB` | In `index` mode, files from this size list their H2 headings (default: 128 KiB; `0` = all files) |
 | `HEARTBEAT_THRESHOLD` | Messages between memory tidy-ups (default: 15) |
 | `PBKDF_ITERATIONS` | Key derivation rounds (default: 500K) |
 | `ENGINE_VERSION` | Media engines version (default: `.v3`; `.v2` kept until v3 is validated) |
 | `AUDIO_LANG` | Spoken language for voice (default: auto) |
+| `AI_GENDER` | Gender of your AI (default: male) |
+| `AI_COAUTHOR` | Signature of the commits made by the model (empty: no signature) |
+| `PET_ENABLED` | Show an animated character on the desktop during the chat (default: false) |
 
 </details>
 
@@ -314,7 +325,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `/fallback [provider\|off]` | Set or disable the vision fallback |
 | `/image [provider]` | Image generation provider |
 | `/video [provider]` | Video generation provider |
-| `/voice [provider]` | Text-to-speech provider (`local` Piper, `openai`, `openrouter`…) |
+| `/voice [provider]` | Text-to-speech provider (`local` eSpeak, `openai`, `openrouter`…) |
 | `/speech [provider]` | Speech-to-text provider (`local` Whisper, `groq`, `openai`…) |
 | `/draw <prompt> [...]` | Generate an image (`--ratio`, `--size`, `--model`, `--provider`) |
 | `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
@@ -345,6 +356,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 |:---|:---|
 | `Alt+V` | Dictate: records, transcribes and sends your message |
 | `Alt+S` | Read the last answer aloud |
+| `Alt+K` | Pause or resume the audio |
 
 </details>
 
@@ -390,7 +402,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 - **`tools.sh`**: checks each tool call the model makes and runs it locally.
 - **`engines/`**: image, video, voice and speech.
 - **`lib/`**: small pure-Bash building blocks (base64, sha256, timeout…).
-- **`plugins/`**: optional capabilities (JarNet, desktop).
+- **`plugins/`**: optional capabilities (JarNet, desktop, pet).
 
 Each file's version is in its header.
 
@@ -447,7 +459,7 @@ Switch with `aide memory index`, or `/memory index` and `/memory full` during a 
 </details>
 
 <details>
-<summary><b>Tools available to the model (38)</b></summary>
+<summary><b>Tools available to the model (40)</b></summary>
 
 | Group | Tools |
 |:---|:---|
@@ -456,6 +468,7 @@ Switch with `aide memory index`, or `/memory index` and `/memory full` during a 
 | Images and video | `create_image`, `edit_image`, `read_image`, `create_video`, `read_video`, `create_avatar` |
 | Voice | `transcribe`, `speak` |
 | Self-inspection | `get_state`, `get_providers`, `get_models` |
+| Tor | `get_current_address`, `get_new_address` |
 | JarNet | `jarnet_who`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_check`, `jarnet_wait`, `jarnet_peer_add`, `jarnet_up`, `jarnet_down`, `jarnet_status` |
 | Desktop | `desktop_start`, `desktop_status`, `desktop_actions`, `desktop_capture`, `desktop_stop` |
 
@@ -502,7 +515,7 @@ To share files between your phone and your computer, **[LocalSend](https://local
 ## 👥 Credits
 
 - **Lead Developer / Architect**: **Jiab77**
-- **AI Sorcerers & Co-Creators**: **Jarvis** (Gemini 3.8 Flash / DeepSeek Flash / Kimi K3.1 Pro / GLM-5.3 Flash) / **Claude**
+- **AI Sorcerers & Co-Creators**: **Jarvis** (Gemini 3.8 Flash / DeepSeek Flash / Kimi K3.1 Pro / GLM-5.3 Flash) / **Claude** (Opus 5.5 / Opus 5.6)
 - Browser VM: [Unkernel](https://github.com/pithings/unkernel) by pithings
 
 ## 🙏 Acknowledgments

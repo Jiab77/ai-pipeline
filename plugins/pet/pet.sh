@@ -129,12 +129,21 @@ pet_start() {
 
   log=$SOCKET.log
   cd -- "$BASE" || fail "Unreadable folder: $BASE"
+  set -m    # Own process groups: a Ctrl+C in the terminal that started them must not close them
   nohup mpv "${options[@]}" -- "${playlist[@]}" </dev/null >"$log" 2>&1 &
   until ask '{"command":["get_property","pid"]}' | grep -q '"success"'; do
     (( ++tries > 25 )) && fail "mpv did not start: $(<"$log")"
     sleep 0.2
   done
-  if [[ $walk == true ]]; then pet_follow "$dir" </dev/null >>"$log" 2>&1 & fi
+  # mpv 0.40 and 0.41 put the window back at its start position at every new clip: once shown, forget that position
+  case $(ask '{"command":["get_property","mpv-version"]}') in
+    *0.40.*|*0.41.*)
+      until ask '{"command":["get_property","vo-configured"]}' | grep -q true || (( ++tries > 50 )); do sleep 0.1; done
+      ask '{"command":["set_property","geometry",""]}' >/dev/null
+    ;;
+  esac
+  [[ $walk == true ]] && pet_follow "$dir" </dev/null >>"$log" 2>&1 &
+  set +m
   printf '%s is here.\n' "${dir##*/}"
 }
 
@@ -187,14 +196,17 @@ pet_follow() {
 
 # What the player shows, times in milliseconds; fails once it is gone
 pet_look() {
-  local line
+  local line spot
   # shellcheck disable=SC2016  # mpv expands these, not Bash; the values after ":" are for the instant between two clips
-  local question='{"command":["expand-text","${=time-pos:0} ${=duration:0} ${mouse-pos/hover:no} ${mouse-pos/x:0} ${filename:-}"]}'
+  # The mouse in one piece, {"x":1,"y":2,"hover":true}: before mpv 0.42 its fields cannot be asked one by one
+  local question='{"command":["expand-text","${=time-pos:0} ${=duration:0} ${=mouse-pos} ${filename:-}"]}'
   printf '%s\n' "$question" >&8
   while read -r -t 5 line <&9; do
     [[ $line == *'"data":"'* ]] || continue    # Events and answers to other commands
     line=${line#*\"data\":\"}
-    read -r t len hover mouse clip <<<"${line%%\"*}"
+    read -r t len spot clip <<<"$line"
+    clip=${clip%%\"*} mouse=${spot#*:} mouse=${mouse%%,*}
+    hover=no ; [[ $spot == *true* ]] && hover=yes
     [[ $clip == - ]] && { sleep 0.03 ; printf '%s\n' "$question" >&8 ; continue; }
     [[ $t == -* ]] && t=0 ; [[ $mouse == -* ]] && mouse=0
     t=$(( 10#${t/./} / 1000 )) len=$(( 10#${len/./} / 1000 ))    # "1.250000" -> 1250
@@ -260,6 +272,7 @@ pet_walk() {
     "$side-turn.webm") pet_place sleep 0.03 ; pet_carried ;;
     "$side-back.webm") sleep 0.03 ;;
     "$side-step.webm")
+      (( len )) || { sleep 0.03 ; return ; }    # Between two clips mpv knows no length: not a step
       moved=$(( t - last )) last=$t
       (( moved < 0 )) && moved=$(( moved + len ))    # The step started again
       if [[ $hover == yes ]] && (( ! found )); then
@@ -275,14 +288,16 @@ pet_walk() {
       before=$pos room=$(( room - pace * moved ))
       if [[ $side == left ]]; then pos=$(( pos - pace * moved )); else pos=$(( pos + pace * moved )); fi
       pet_place windowmove "$id" $(( pos / 1000 )) "$floor" sleep 0.03
-      pet_carried ;;
+      pet_carried
+    ;;
     *)
       # Arrived, or interrupted by another clip: take the walk out of the list
       ask '{"command":["get_property","playlist"]}' | jq -c --arg d "$dir/walk/" \
         '[.data[] | (.filename | startswith($d)) and (.current | not)] | indices(true) | reverse[]
         | {command: ["playlist-remove", .]}' >&8
       side='' was=$hover ; pet_place ; home=$X,$Y
-      (( found && ! held )) && ( pet_play joy ) ;;
+      (( found && ! held )) && ( pet_play joy )
+    ;;
   esac
 }
 
@@ -305,4 +320,4 @@ pet_main() {
   esac
 }
 
-if [[ ${BASH_SOURCE[0]} == "$0" ]]; then pet_main "$@"; fi
+[[ ${BASH_SOURCE[0]} == "$0" ]] && pet_main "$@"

@@ -17,7 +17,6 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 | [`goaccess.md`](goaccess.md) | Web Log Analysis | Practical handbook for **GoAccess**: log formats, terminal and structured reports, metric interpretation, persistence, and privacy-aware operation. |
 | [`pet.md`](pet.md) | Desktop Pet | Making your own animated character for the **pet** plugin: portrait, clips, transparent cutting, walking, checks. |
 | [`claude-memory.md`](claude-memory.md) | Claude Code only | **Not for the pipeline entity.** One central memory for all your Claude Code projects: setup, format, habits, limits, and privacy rules. |
-<!-- | [`trading.md`](trading.md) | Trading | Interview that turns a human's intent into a validated `trading.json`, plan format, core risk rules and operation of the **trading** plugin (Binance, Hyperliquid). Ships no strategy. | -->
 
 ---
 

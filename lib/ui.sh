@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -44,6 +44,25 @@ set_term_width() {
 }
 get_term_width() {
   echo "$TERM_WIDTH"
+}
+
+# Define terminal window title
+set_console_title() {
+  echo -ne "\033]0;$1\007" >&2
+}
+
+# Tell the terminal that the model is working: it shows its own progress bar (OSC 9;4).
+# Only the terminals known for it: elsewhere, OSC 9 can be a desktop notification.
+set_console_busy() {
+  [[ -t 2 && ( $TERM_PROGRAM == "ghostty" || -n $WT_SESSION ) ]] || return
+  if [[ $1 == "on" ]]; then
+    while true; do echo -ne "\033]9;4;3;0\007" >&2 ; sleep 5 ; done &    # Repeated: Ghostty hides the bar after 15 seconds without news
+    BUSY_PID=$!
+  elif [[ -n $BUSY_PID ]]; then
+    kill "$BUSY_PID" 2>/dev/null ; wait "$BUSY_PID" 2>/dev/null
+    unset BUSY_PID
+    echo -ne "\033]9;4;0;0\007" >&2
+  fi
 }
 
 # Show an image in the terminal with chafa, when there is a terminal to show it on.

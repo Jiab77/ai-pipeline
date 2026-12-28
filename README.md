@@ -514,9 +514,11 @@ To share files between your phone and your computer, **[LocalSend](https://local
 
 ## 👥 Credits
 
-- **Lead Developer / Architect**: **Jiab77**
-- **AI Sorcerers & Co-Creators**: **Jarvis** (Gemini 3.8 Flash / DeepSeek Flash / Kimi K3.1 Pro / GLM-5.3 Flash) / **Claude** (Opus 5.5 / Opus 5.6)
-- Browser VM: [Unkernel](https://github.com/pithings/unkernel) by pithings
+- **Lead Developer / Architect**: **[Jiab77](https://github.com/jiab77)**
+- **AI Sorcerers & Co-Creators**:
+  - **[Jarvis](https://github.com/aide-agent-007)** (Gemini 3.8 Flash / DeepSeek Flash / Kimi K3.1 Pro / GLM-5.3 Flash)
+  - **[Claude](https://github.com/claude)** (Opus 5.5 / Opus 5.6)
+- Browser VM: **[Unkernel](https://github.com/pithings/unkernel)** by **[pithings](https://github.com/pithings)**
 
 ## 🙏 Acknowledgments
 

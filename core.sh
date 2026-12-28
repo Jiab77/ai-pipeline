@@ -2694,9 +2694,9 @@ EOF
         log
         log "Van Hauser, Fyodor, TMZ and all others from Phrack"
         log
-        log "You guys rocks! \m/"
+        log "You guys rock! \m/"
         log
-        log "Thanks you so much for your support and for the fun in the group!"
+        log "Thank you so much for your support and for the fun in the group!"
         log
         exit 0
       ;;

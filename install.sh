@@ -71,7 +71,7 @@ BREW_CPU_ABORT="only supported on Apple Silicon"
 # Internals
 # -----------------------------------------------------------------------------
 
-SCRIPT_VERSION="0.3.2"
+SCRIPT_VERSION="0.3.3"
 PROJECT_DIR="${PROJECT_URL##*/}"
 INSTALL_DIR="${HOME}/${PROJECT_DIR}"
 BIN_DIR="${HOME}/.local/bin"

@@ -532,7 +532,7 @@ And without projects like `bash`, `tor`, `curl`, `jq`, `htmlq`, `websocat`, `soc
 
 MIT License.
 
-- **v1.11.3 (current)**: v3 engines, new installer, new desktop control plugin, bugfixes and improvements
+- **v1.12.0 (current)**: v3 engines, new installer, new desktop control / pet plugins, bugfixes and improvements
 - **v2.0.0 (horizon)**: web dashboard, Cognitive Router & Proxy (CRP) gateway, charmbracelet/gum interface.
 
 ## ⭐ Star History

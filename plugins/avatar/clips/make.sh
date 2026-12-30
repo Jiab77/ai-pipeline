@@ -80,7 +80,11 @@ avatar_background() {
   # colorkey also compares the brightness: on green it eats cyan eyes and white reflections, chromakey does not
   if (( g > r + 60 && g > b + 60 )); then
     key="format=yuva444p,chromakey=$BACKGROUND:0.10:0.05"
-    clean="despill=type=green:mix=0:expand=0"
+    # Only the green above both red and blue is background: skin and cyan keep their color.
+    # Stricter on the last 3 pixels before the edge, where the background shines on the hair
+    spill="min(min(alpha(X-3,Y),alpha(X+3,Y)),min(alpha(X,Y-3),alpha(X,Y+3)))"
+    spill="if(gt($spill,250),max(r(X,Y),b(X,Y)),max(b(X,Y),(2*r(X,Y)+b(X,Y))/3))"
+    clean="format=gbrap,geq=r='r(X,Y)':g='min(g(X,Y),$spill)':b='b(X,Y)':a='alpha(X,Y)'"
   elif (( r > g + 60 && b > g + 60 )); then
     key="format=rgba,colorkey=$BACKGROUND:0.30:0.10"
     # Where red and blue both exceed green, the excess is background
@@ -162,13 +166,16 @@ avatar_first() {
 }
 
 avatar_look() {
-  local video=$1 sheet=$2 step=${3:-4} graph side name w h x y hits input
+  local video=$1 sheet=$2 step=${3:-4} graph side name w h x y hits input r b back=0xFF8800
   number "$step" ; (( step )) || fail 'The step starts at 1'
   input=(-i "$video") graph="[0:v:0]fps=$RATE"
   if [[ $video == *.webm ]]; then
     # On a bright color: dark, white and grey hide half-transparent eyes and reflections
     input=(-c:v libvpx-vp9 -i "$video")
-    graph="color=0xFF8800:s=${WIDTH}x${HEIGHT}:r=${RATE}[o];[o][0:v:0]overlay=shortest=1"
+    # Orange, or turquoise when the character has more red than blue: orange would hide a fox
+    read -r r _ b < <(ffmpeg -v error "${input[@]}" -frames:v 1 -vf 'format=rgba,premultiply=inplace=1,scale=1:1:flags=area,format=rgb24' -f rawvideo - | od -An -tu1)
+    (( r > b )) && back=0x00B8D9
+    graph="color=$back:s=${WIDTH}x${HEIGHT}:r=${RATE}[o];[o][0:v:0]overlay=shortest=1"
   fi
   ffmpeg -v error -y "${input[@]}" -filter_complex "$graph,select=not(mod(n\,$step)),scale=-2:260,tile=8x12:padding=4[v]" \
     -map '[v]' -frames:v 1 "$sheet" || fail "ffmpeg could not make $sheet"

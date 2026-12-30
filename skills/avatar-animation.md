@@ -23,6 +23,7 @@ With the first two, a complete character costs about $1.10 when nothing has to b
 
 - Images and videos cost money. Tell the human how many you plan (one portrait, five clips, two more for walking) and wait for a yes. Ask again before redoing one.
 - Create the character from a **text description only**, never from the photo of a real person.
+- **A human character never looks like a minor**, whatever the style and whoever asks: in doubt about the age, change the portrait.
 - Work in the workspace, never in `plugins/`: finished clips in `data/avatar/<name>/`, portrait, videos and sheets in `data/avatar/<name>-work/`.
 - Keep the prompts and the failed videos until the human is happy: they show what to change.
 
@@ -42,6 +43,8 @@ Everything comes from this one image: a defect here is in every clip.
   | Green | violet, pink or purple ones | "pure chroma green color (#00FF00)" | green |
 
   The examples below say **magenta**: with a green background, replace the word everywhere, portrait and clips.
+- **Human characters:** any style is fine, realistic included, as long as the character is **fictional and adult**. Write the age in the prompt ("a woman in her forties"), and in the example below replace the words made for a mascot, from "Tiny cute mascot character" to "suitable for young children".
+- **Background for a human character:** every skin color and natural lips work on both. Choose green for bright pink lips and for pink or violet hair, magenta for green eyes or green clothes.
 - **Glass, chrome and wet surfaces mirror the background.** Ask for "no reflection of the background on the character", and look at the result closely.
 - Avoid thin loose parts (threads, sparks, smoke): they disappear when the background is removed.
 - **You already have an avatar?** Start from it with `edit_image`, and ask only for the whole body and the flat background: the example below describes eyes and a pose that would change your look. Do not write "like a sticker": it adds a white outline. Check that no floor or shadow is left. (On Venice, `edit_image` refuses the `format` argument.)
@@ -142,7 +145,7 @@ bash $make hold listen.mp4 listen.webm 26
 
 ## 5. Checking
 
-Never say that a clip is good before having looked at it. Dark, white and grey backgrounds hide half-transparent eyes and reflections: `look` lays the images of a finished clip on bright orange. Look at the sheet:
+Never say that a clip is good before having looked at it. Dark, white and grey backgrounds hide half-transparent eyes and reflections: `look` lays the images of a finished clip on a bright color far from those of the character, orange or turquoise. Look at the sheet:
 
 ```bash
 bash plugins/avatar/clips/make.sh look clip.webm sheet.png
@@ -150,7 +153,7 @@ bash plugins/avatar/clips/make.sh look clip.webm sheet.png
 
 It also prints one line for each side where the picture cuts the character, and nothing when all is well. A few images on a jump can be accepted. More than that, redo the video and ask for "free space around it".
 
-On the sheet, look for: the bright color showing through the eyes or the reflections, a colored line around the body, holes, a reflection of the background, an extra object, a face that changes, a first and a last image that differ.
+On the sheet, look for: the bright color showing through the eyes or the reflections, a colored line around the body, holes, a reflection of the background, an extra object, a face that changes, a skin that turned red or pink, a first and a last image that differ.
 
 Finally the real test, with the human watching:
 

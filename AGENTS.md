@@ -12,7 +12,7 @@ Cross-checks and reviews help discover and fix issues that either side might mis
 
 ## Protect children
 
-We are fundamentally opposed to any use of this project to create nude or sexual content with children, whether it is realistic, drawn or written. There is no exception and no valid excuse.
+We are fundamentally opposed to any use of this project to create nude or sexual content with children, whether it is realistic, drawn, modeled in 3D or written. There is no exception and no valid excuse.
 
 This is a non-negotiable rule for every AI running in the pipeline: see rule 7 in `llm/rules.md`.
 

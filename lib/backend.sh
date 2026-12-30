@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.2
+# Version: 0.1.3
 #
 # Contract: LIB_DEPS
 #
@@ -220,6 +220,93 @@ apply_reasoning_effort() {
   esac
 
   jq -rc --arg effort "$effort" --arg thinking "$thinking" "$fields" <<< "$payload" 2>/dev/null
+}
+
+# -----------------------------------------------------------------------------
+# Prompt Cache Layer
+# -----------------------------------------------------------------------------
+
+# Random, one per launch: brings the requests of a session back to the server
+# that holds their cache. Says nothing about the user or the machine.
+PROMPT_CACHE_KEY="${RANDOM}${RANDOM}${RANDOM}${RANDOM}"
+
+# Asks the active provider to cache the start of the conversation, the way its API
+# documentation says (checked 2026-12-30). Most providers cache by themselves: they
+# only get the session key, when they take one. Claude, GPT-5.6 and later, and some
+# Qwen models read their cache back from markers. The marked places never change
+# from one turn to the next, unlike the last human message, which goes out with the
+# time and the action ledger but is kept bare in the history:
+#   system: the end of the system prompt
+#   user:   the human message before the current one. Claude searches 20 blocks back
+#           at most: without it, a turn with many tools hides the older entries
+#   reply:  the last answer before the current human message
+apply_prompt_cache() {
+  local payload="$1"
+  local model count marks="" fields="."
+
+  # Local backends manage their own cache
+  [[ $BACKEND != "external" ]] && { printf '%s' "$payload" ; return 0 ; }
+
+  # A single message (read_image, read_video) never comes back: nothing to cache
+  IFS=$'\t' read -r count model <<< "$(jq -r '"\(.messages | length)\t\(.model)"' <<< "$payload" 2>/dev/null)"
+  (( count > 1 )) || { printf '%s' "$payload" ; return 0 ; }
+
+  # shellcheck disable=SC2016  # jq variables, not shell ones
+  case $PROVIDER in
+    # Nothing is cached without 'cache_control'. At the top level, it follows the
+    # last message; api_call_type_messages also puts it on the system prompt
+    anthropic)
+      marks="user reply"
+      fields='.cache_control = {type: "ephemeral"}'
+    ;;
+    # GPT-5.6 and later: markers, sent as 'prompt_cache_breakpoint' by
+    # api_call_type_responses. Older models refuse them and take a key
+    openai)
+      case $model in
+        gpt-[34]*|gpt-5|gpt-5-*|gpt-5.[0-5]|gpt-5.[0-5]-*|o[0-9]*) fields='.prompt_cache_key = $key' ;;
+        *) marks="system user" ;;
+      esac
+    ;;
+    # 'cache_control' is translated for OpenAI models. Gemini is left to its free
+    # automatic cache: marked, it would bill the writes
+    openrouter|openrouter_free)
+      fields='.session_id = $key'
+      case $model in
+        anthropic/*|"~anthropic/"*)
+          marks="system user reply"
+          fields+=' | .cache_control = {type: "ephemeral"}'
+        ;;
+        openai/*|qwen/*) marks="system user" ;;
+      esac
+    ;;
+    # The gateway places the markers of each model itself
+    vercel|vercel_free) fields='.session_id = $key | .providerOptions.gateway.caching = "auto"' ;;
+    # Venice marks the system prompt and the last reply (or the newest tool result)
+    venice)
+      fields='.prompt_cache_key = $key'
+      [[ $model == claude-* ]] && marks="user"
+    ;;
+    kimi|mistral|xai) fields='.prompt_cache_key = $key' ;;
+    # Automatic, nothing to send: deepseek, groq, zai, zai_plan.
+    # No cache option in their docs: cyberneurova, huggingface, liquid, mammouth.
+    # Not checked, disabled: infomaniak, proton
+    *) printf '%s' "$payload" ; return 0 ;;
+  esac
+
+  jq -rc --arg key "$PROMPT_CACHE_KEY" --arg marks "$marks" '
+    def mark:
+      (if type == "string" then [{type: "text", text: .}] else . end)
+      | ([to_entries[] | select(.value.type == "text" and (.value.text // "") != "") | .key] | last) as $i
+      | if $i == null then . else .[$i].cache_control = {type: "ephemeral"} end;
+    [.messages | to_entries[] | select((.value.content // "" | length) > 0) | {key, role: .value.role}] as $all
+    | ([$all[] | select(.role == "user") | .key]) as $users
+    | {
+        system: ([$all[] | select(.role == "system") | .key] | last),
+        user: $users[-2:-1][0],
+        reply: ([$all[] | select(.role == "assistant" and .key < $users[-1]) | .key] | last)
+      } as $places
+    | reduce ($marks | split(" ")[] | $places[.] | values) as $i (.; .messages[$i].content |= mark)
+    | '"$fields" <<< "$payload" 2>/dev/null
 }
 
 # -----------------------------------------------------------------------------
@@ -701,6 +788,7 @@ api_call_type_responses() {
         elif .type == "video_url" then { type: "input_text", text: "[video omitted: not supported by this provider]" }
         elif .type == "text" then
           { type: (if $role == "assistant" then "output_text" else "input_text" end), text: .text }
+          + (if .cache_control then { prompt_cache_breakpoint: { mode: "explicit" } } else {} end)
         else . end
       ) end;
     def chat_to_responses_items:
@@ -852,7 +940,10 @@ api_call_type_messages() {
        model: .model,
        max_tokens: $max_tokens
      }
-     + (if ($system | length) > 0 then {system: $system} else {} end)
+     + (if .cache_control then {cache_control} else {} end)
+     + (if ($system | length) == 0 then {}
+        elif .cache_control then {system: [{type: "text", text: $system, cache_control}]}
+        else {system: $system} end)
      + (if $effort != "" then {output_config: {effort: $effort}} else {} end)
      + { messages: anthropic_messages }
      + (if (.tools // [] | length) > 0 then
@@ -943,6 +1034,8 @@ api_call() {
 
     # External Backend: OpenRouter, Vercel, Mammouth AI
     external)
+        payload=$(apply_prompt_cache "$payload")
+
         # Call handler selector
         case $PROVIDER in
           openai|xai) api_call_type_responses "$payload" "$url" ;;

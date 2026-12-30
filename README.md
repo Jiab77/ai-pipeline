@@ -543,6 +543,7 @@ To share files between your phone and your computer, **[LocalSend](https://local
 
 - **Disabled providers.** Infomaniak, Mistral AI and Proton cannot be selected in this release.
 - **Not through Tor.** Groq, Liquid AI and X.AI are reached directly, so they see your IP address.
+- **Prompt cache.** Checked with real requests on OpenRouter, Venice AI and Vercel AI Gateway (free). On Anthropic, Moonshot AI, OpenAI, Vercel AI Gateway (paid) and X.AI, it follows their documentation but has not been tried yet.
 - **Several images in one edit.** Checked with real requests on Venice AI only. On OpenAI, OpenRouter and Vercel AI Gateway, it follows their documentation. The other providers take one image.
 
 If something does not work as described, please [open an issue](https://github.com/jiab77/ai-pipeline/issues).

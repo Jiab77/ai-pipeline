@@ -155,16 +155,16 @@ show_banner() {
     figlet <<<"$AI_NAME"
   else
     cat << 'EOF'
-     _                  _
-    | | __ _ _ ____   _(_)___
- _  | |/ _` | '__\ \ / / / __|
-| |_| | (_| | |   \ V /| \__ \
- \___/ \__,_|_|    \_/ |_|___/
+    _      ___   ____   _____
+   / \    |_ _| |  _ \ | ____|
+  / _ \    | |  | | | ||  _|
+ / ___ \ _ | | _| |_| || |___
+/_/   \_(_)___(_)____(_)_____|
 
 EOF
   fi
   echo -e "${CLR_B_CYAN}🔮 ${AI_NAME} $(create_link "https://github.com/jiab77/ai-pipeline" "AI Pipeline") | Version $(get_self_version) 🔮${ANSI_RESET}"
-  echo -e "${CLR_DIM}Lead: $(create_link "https://github.com/jiab77" "Jiab77") | AI Sorcerer: ${AI_NAME} / Claude${ANSI_RESET}"
+  echo -e "${CLR_DIM}Lead: $(create_link "https://github.com/jiab77" "Jiab77") | AI Sorcerers: $(create_link "https://github.com/aide-agent-007" "Jarvis") / $(create_link "https://github.com/claude" "Claude")${ANSI_RESET}"
   echo -e "${CLR_DIM}Link: ${ANSI_RESET}$(create_link "https://github.com/jiab77/ai-pipeline")"
   echo
 }

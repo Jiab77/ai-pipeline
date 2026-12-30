@@ -1,6 +1,6 @@
 # 📚 AI Pipeline Skills Library (Public)
 
-These Markdown files are **skills**: structured, self-contained domain knowledge documents designed for AI agents running on the **AI Pipeline** / **Jarvis** architecture.
+These Markdown files are **skills**: structured, self-contained domain knowledge documents designed for AI agents running on the **AI Pipeline** / **A.I.D.E** architecture.
 
 When present in the agent's workspace under `data/skills/`, the pipeline's cognitive core (`core.sh`) automatically indexes them at startup and equips the assistant with specialized operational expertise — without hardcoding logic into the engine or altering system prompts.
 

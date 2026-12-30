@@ -13,7 +13,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.3.3
+# Version: 0.3.4
 # ==============================================================================
 
 # Options
@@ -71,7 +71,7 @@ BREW_CPU_ABORT="only supported on Apple Silicon"
 # Internals
 # -----------------------------------------------------------------------------
 
-SCRIPT_VERSION="0.3.3"
+SCRIPT_VERSION="0.3.4"
 PROJECT_DIR="${PROJECT_URL##*/}"
 INSTALL_DIR="${HOME}/${PROJECT_DIR}"
 BIN_DIR="${HOME}/.local/bin"
@@ -228,6 +228,9 @@ confirm() {
 # Functions
 # -----------------------------------------------------------------------------
 
+# Clickable link: same as create_link in lib/ui.sh, this script runs without the other files
+create_link() { printf '\e]8;;%s\e\\%s\e]8;;\e\\\n' "$1" "$2"; }
+
 show_banner() {
   local launch_mode="Install"
   [[ $IS_UPDATE == true ]] && launch_mode="Update"
@@ -245,7 +248,7 @@ show_banner() {
 EOF
   fi
   echo -e "${CLR_B_CYAN}🔮 ${AI_NAME} $launch_mode Script | Version $SCRIPT_VERSION 🔮${ANSI_RESET}"
-  echo -e "${CLR_DIM}Lead: Jiab77 | AI Sorcerer: $AI_NAME / Claude${ANSI_RESET}\n"
+  echo -e "${CLR_DIM}Lead: Jiab77 | AI Sorcerers: $(create_link "https://github.com/aide-agent-007" "Jarvis") / $(create_link "https://github.com/claude" "Claude")${ANSI_RESET}\n"
 }
 
 print_help() {

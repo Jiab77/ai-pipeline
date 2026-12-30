@@ -943,7 +943,7 @@ $f3->route('GET /', function($f3) {
                     <div class="chat-history" id="chat-history" style="opacity: 0.6; pointer-events: none;">
                         <!-- Default greeting greeting -->
                         <div class="chat-bubble assistant">
-                            <strong>Jarvis:</strong> <?= __('welcome_message') ?>
+                            <strong>A.I.D.E:</strong> <?= __('welcome_message') ?>
                         </div>
                     </div>
 

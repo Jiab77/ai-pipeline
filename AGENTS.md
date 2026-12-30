@@ -20,7 +20,7 @@ These rules are stored in `data/framework` and loaded by the pipeline.
 
 ## Architecture at a glance
 
-Jarvis is an AI collaborator integrated into a Bash-first pipeline. The model can request actions, but the local pipeline remains responsible for validating and executing them.
+A.I.D.E is an AI collaborator integrated into a Bash-first pipeline. The model can request actions, but the local pipeline remains responsible for validating and executing them.
 
 A simplified request flow looks like this:
 
@@ -88,4 +88,4 @@ The human wrote the initial version, which was then reviewed by the AI. The AI w
 
 The final version combines both drafts and was validated by the human.
 
-> The name **Jarvis** can be changed by setting `AI_NAME` in `config/cli.conf` or `config/core.conf` if necessary.
+> **Jarvis** is the AI who builds this project with the human. Yours is named **A.I.D.E** by default: set `AI_NAME` in `config/cli.conf` or `config/core.conf` to give it its own name.

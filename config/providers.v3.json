@@ -1088,6 +1088,21 @@
           ]
         },
         "docs": "https://docs.venice.ai/api-reference/endpoint/video/queue"
+      },
+      "v2v": {
+        "protocol": "venice-queue",
+        "endpoint": "https://api.venice.ai/api/v1/video/queue",
+        "status": "https://api.venice.ai/api/v1/video/retrieve",
+        "catalogue": {
+          "query": "?type=video",
+          "filters": [
+            {
+              "field": "model_spec.constraints.model_type",
+              "values": ["video"]
+            }
+          ]
+        },
+        "docs": "https://docs.venice.ai/api-reference/endpoint/video/queue"
       }
     },
     "voice": {

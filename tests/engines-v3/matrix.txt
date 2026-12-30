@@ -1,11 +1,12 @@
 # provider  capability  expected-rc  [ENV=VALUE ...]  [-- extra engine args]
-# Capabilities: tts stt t2i i2i t2v i2v. Runs offline (fakecurl), needs keys/.
+# Capabilities: tts stt t2i i2i t2v i2v v2v. Runs offline (fakecurl), needs keys/.
 venice       tts  0
 venice       stt  0
 venice       t2i  0
 venice       i2i  0
 venice       t2v  0
 venice       i2v  0
+venice       v2v  0
 zai          stt  0
 zai          t2i  0
 zai          t2v  0

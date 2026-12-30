@@ -330,7 +330,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `/voice [provider]` | Text-to-speech provider (`local` eSpeak, `openai`, `openrouter`…) |
 | `/speech [provider]` | Speech-to-text provider (`local` Whisper, `groq`, `openai`…) |
 | `/draw <prompt> [...]` | Generate an image (`--ratio`, `--size`, `--model`, `--provider`) |
-| `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
+| `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--video`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
 | `/thinking [on\|off]` | Show or hide the model's reasoning |
 | `/preview [on\|off]` | Show or hide generated images in the terminal (needs `chafa`) |
 | `/effort [level]` | Reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
@@ -465,13 +465,13 @@ Switch with `aide memory index`, or `/memory index` and `/memory full` during a 
 </details>
 
 <details>
-<summary><b>Tools available to the model (40)</b></summary>
+<summary><b>Tools available to the model (41)</b></summary>
 
 | Group | Tools |
 |:---|:---|
 | Files and shell | `read_file`, `write_file`, `edit_file`, `apply_diff`, `file_glob_search`, `grep_search`, `exec_command` (alias `exec_shell_command`), `get_datetime` |
 | Web | `web_search` (DuckDuckGo over Tor), `web_fetch` (GitHub, GitLab, Codeberg, SourceHut, Wikipedia aware), `web_browse` (Chrome over CDP, desktop and Android) |
-| Images and video | `create_image`, `edit_image`, `read_image`, `create_video`, `read_video`, `create_avatar` |
+| Images and video | `create_image`, `edit_image`, `read_image`, `create_video`, `edit_video`, `read_video`, `create_avatar` |
 | Voice | `transcribe`, `speak` |
 | Self-inspection | `get_state`, `get_providers`, `get_models` |
 | Tor | `get_current_address`, `get_new_address` |

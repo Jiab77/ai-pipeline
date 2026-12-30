@@ -1222,7 +1222,7 @@ get_provider_models() {
     venice:chat|venice:vision|venice:i2t)   url="${url}?type=text" ;;
     venice:t2i)                             url="${url}?type=image" ;;
     venice:i2i)                             url="${url}?type=inpaint" ;;
-    venice:t2v|venice:i2v)                  url="${url}?type=video" ;;
+    venice:t2v|venice:i2v|venice:v2v)       url="${url}?type=video" ;;
     venice:tts)                             url="${url}?type=tts" ;;
     venice:stt|venice:asr)                  url="${url}?type=asr" ;;
   esac

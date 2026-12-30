@@ -112,7 +112,7 @@ curl() {
       jq -n --arg m "${EV3T_MODEL:-test-model}" --arg only "${EV3T_TYPE:-}" '
         ["text","image","inpaint","tts","asr","video","language","speech","transcription"]
         | map(select($only == "" or . == $only)) as $t
-        | ["text-to-video","image-to-video"] as $vt
+        | ["text-to-video","image-to-video","video"] as $vt
         | ["text-to-image","image-to-image","automatic-speech-recognition","text-to-speech","text-to-video","image-to-video"] as $pt
         | [ $t[] as $type | $vt[] as $mt | $pt[] as $tag | {
             id: $m, modelId: $m, type: $type, pipeline_tag: $tag,
@@ -121,7 +121,8 @@ curl() {
               supported_durations_seconds: [5, 10], supported_resolutions: ["720p"], supported_aspect_ratios: ["16:9"]},
             architecture: {input_modalities: ["text","image","audio","video"], output_modalities: ["text","image","audio","speech","video","transcription"]},
             input_modalities: ["text","image","audio","video"], output_modalities: ["text","image","speech","transcription","video"],
-            model_spec: {constraints: {model_type: $mt, durations: ["5s","10s"], resolutions: ["720p"], aspect_ratios: ["16:9"]}}
+            model_spec: {constraints: {model_type: $mt, video_input: ($mt == "video"), resolutions: ["720p"],
+              durations: (if $mt == "video" then ["Auto"] else ["5s","10s"] end), aspect_ratios: (if $mt == "video" then [] else ["16:9"] end)}}
           } ]
         | if ($ENV.EV3T_ARRAY // "") == "1" then . else {data: .} end' > "$out"
     ;;

@@ -7,7 +7,7 @@ The **v3 engines** are the default (`ENGINE_VERSION`, see the [settings](../READ
 | Engine | What it does | Main functions |
 | --- | --- | --- |
 | [`image.v3.sh`](image.v3.sh) | Creates an image from a text, or edits one | `generate_image`, `modify_image` |
-| [`video.v3.sh`](video.v3.sh) | Creates a video from a text or an image, waits for it and checks it | `generate_video` |
+| [`video.v3.sh`](video.v3.sh) | Creates a video from a text, an image or another video, waits for it and checks it | `generate_video` |
 | [`voice.v3.sh`](voice.v3.sh) | Text to speech, replay and pause. Local: `termux-tts-speak`, `espeak-ng`, `espeak` or `pico2wave` | `generate_speech`, `voice_replay_last_audio`, `voice_toggle_pause` |
 | [`speech.v3.sh`](speech.v3.sh) | Speech to text, and dictation. Local: `whisper.cpp` | `transcribe_audio`, `voice_toggle_record` |
 | [`common.v3.sh`](common.v3.sh) | What the four others share: configuration, keys, Tor, requests, model lists. Sourced only | `ev3_*` |

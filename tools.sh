@@ -47,7 +47,7 @@ MAX_EXEC_OUTPUT_SIZE=16384
 # Anti-loop guard: max autonomous image generations per rolling hour (create_image)
 MAX_IMAGE_GEN_PER_HOUR=20
 
-# Anti-loop guard: max autonomous video generations per rolling hour (create_video)
+# Anti-loop guard: max autonomous video generations per rolling hour (create_video, edit_video)
 MAX_VIDEO_GEN_PER_HOUR=20
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
@@ -1006,6 +1006,53 @@ create_video() {
   generate_video "${vid_args[@]}"
 }
 
+# 14b. Edit an existing video via the video engine (video-to-video): edit, extend,
+#     upscale, restore, or give it the character of an image.
+#     Same engine, same provider resolution and same anti-loop guard as create_video.
+edit_video() {
+  local prompt_val video_val image_val model_val provider_val duration_val resolution_val ratio_val
+  local gen_dir gen_count
+  local -a vid_args
+
+  if [[ -n $FUNC_ARGS ]]; then
+    {
+      IFS= read -r -d '' prompt_val
+      IFS= read -r -d '' video_val
+      IFS= read -r -d '' image_val
+      IFS= read -r -d '' model_val
+      IFS= read -r -d '' provider_val
+      IFS= read -r -d '' duration_val
+      IFS= read -r -d '' resolution_val
+      IFS= read -r -d '' ratio_val
+    } < <(jq -j '.prompt, "\u0000", .video, "\u0000", .image, "\u0000", .model, "\u0000", .provider, "\u0000", .duration, "\u0000", .resolution, "\u0000", .ratio, "\u0000"' <<< "$FUNC_ARGS")
+  fi
+
+  # The prompt is not required: upscaling refuses it
+  [[ -z $video_val || $video_val == "null" ]] && die "The video parameter is required."
+
+  # Import the video engine into THIS process (same as create_video).
+  load_engine "video"
+  local DATA_STORE="$DATA_REF"   # Paths returned to the model: relative, without the user name
+
+  # Anti-loop guard (shared with create_video: same DATA_STORE/videos output)
+  gen_dir="${DATA_STORE:-${SCRIPT_DIR}/data}/videos"
+  gen_count=$(find "$gen_dir" -type f \( -name '*.mp4' -o -name '*.webm' \) -mmin -60 2>/dev/null | wc -l)
+  if (( gen_count >= MAX_VIDEO_GEN_PER_HOUR )); then
+    die "Anti-loop guard: ${gen_count} video(s) generated in the last hour (max ${MAX_VIDEO_GEN_PER_HOUR}). Stop generating and ask the user before trying again."
+  fi
+
+  vid_args=(--video "$video_val")
+  [[ -n $prompt_val && $prompt_val != "null" ]] && vid_args+=(--prompt "$prompt_val")
+  [[ -n $image_val && $image_val != "null" ]] && vid_args+=(--image "$image_val")
+  [[ -n $model_val && $model_val != "null" ]] && vid_args+=(--model "$model_val")
+  [[ -n $provider_val && $provider_val != "null" ]] && vid_args+=(--provider "$provider_val")
+  [[ -n $duration_val && $duration_val != "null" ]] && vid_args+=(--duration "$duration_val")
+  [[ -n $resolution_val && $resolution_val != "null" ]] && vid_args+=(--resolution "$resolution_val")
+  [[ -n $ratio_val && $ratio_val != "null" ]] && vid_args+=(--ratio "$ratio_val")
+
+  generate_video "${vid_args[@]}"
+}
+
 # 15. Read an image with vision (deliberate media analysis — image-to-text)
 #     Maps tool-call JSON args to analyze_media() (core.sh). Stateless fork:
 #     everything is resolved from DISK (state.json / providers.json / keyring).
@@ -1132,7 +1179,7 @@ get_models() {
   }
 
   case "$operation_val" in
-    ""|all|chat|vision|t2i|i2i|i2t|t2v|i2v|v2t|asr|tts|stt) ;;
+    ""|all|chat|vision|t2i|i2i|i2t|t2v|i2v|v2v|v2t|asr|tts|stt) ;;
     *) die "Unsupported operation: '$operation_val'." ;;
   esac
 

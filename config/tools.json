@@ -156,7 +156,7 @@
           },
           "operation": {
             "type": "string",
-            "enum": ["all", "chat", "vision", "t2i", "i2t", "i2i", "t2v", "i2v", "v2t", "asr", "tts", "stt"],
+            "enum": ["all", "chat", "vision", "t2i", "i2t", "i2i", "t2v", "i2v", "v2v", "v2t", "asr", "tts", "stt"],
             "description": "Optional logical operation used to filter the catalogue: chat, vision, text/image-to-image, text/image-to-video, automatic-speech-recognition, text-to-speech or speech-to-text. Use it whenever the task is known. The wrapper maps it to provider-specific filters; unsupported filtering must fail clearly rather than guess capabilities from model names."
           }
         },
@@ -533,6 +533,51 @@
             "description": "Advanced: override the video provider (e.g. 'venice', 'zai', 'openrouter'). Leave empty to use the active provider. Note: video generation is pay-per-use."
           }
         }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "edit_video",
+      "description": "Edit an existing video (v2v): change its scene, style or subject, extend it, upscale it, restore it, or give its movements to the character of an image. Use when the user asks to edit or transform a video that already exists. Venice only. Generation is asynchronous (typically 1-5 minutes of polling). Returns the path of the generated MP4 file.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "video": {
+            "type": "string",
+            "description": "Path or URL to the source video (MP4, MOV or WebM, e.g. 'data/videos/xxx.mp4')."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What to change in the video, and what must stay the same. Be specific. Leave empty to upscale or restore: those models take no prompt."
+          },
+          "image": {
+            "type": "string",
+            "description": "Optional path or URL to an image: the character or the reference to use in the video (e.g. 'data/images/xxx.png'). Only some models take it: 'model' is then required."
+          },
+          "model": {
+            "type": "string",
+            "description": "Override the video-to-video model (list them with 'get_models', operation 'v2v'). Required with 'image' and to upscale. Leave empty to use the first suitable model."
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Output resolution as accepted by the model ('480p', '720p', '1080p'), or '2x' / '4x' to upscale. Leave empty for the model default."
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Duration in seconds, for the models that take one (extending, mostly). Leave empty to keep the length of the source."
+          },
+          "ratio": {
+            "type": "string",
+            "description": "Aspect ratio, for the models that take one. Leave empty to keep the one of the source."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Advanced: override the video provider ('venice'). Leave empty to use the active provider. Note: video generation is pay-per-use."
+          }
+        },
+        "required": ["video"]
       }
     }
   },

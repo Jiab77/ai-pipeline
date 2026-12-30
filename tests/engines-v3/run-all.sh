@@ -220,6 +220,7 @@ matrix_args() {
     i2i) EV3T_ENGINE=image;  EV3T_ARGS=(edit --prompt 'make it blue' --image "$EV3T_FX/img.png") ;;
     t2v) EV3T_ENGINE=video;  EV3T_ARGS=(--prompt 'a red cube spinning') ;;
     i2v) EV3T_ENGINE=video;  EV3T_ARGS=(--prompt 'make it spin' --image "$EV3T_FX/img.png") ;;
+    v2v) EV3T_ENGINE=video;  EV3T_ARGS=(--prompt 'make it blue' --video "$EV3T_FX/clip.mp4") ;;
     *) return 1 ;;
   esac
   return 0

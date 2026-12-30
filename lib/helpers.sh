@@ -220,7 +220,7 @@ filter_listed_models() {
 #   t2i   text  -> image       v2t  video -> text
 #   i2i   image -> image       tts  text  -> speech
 #   t2v   text  -> video       stt  speech -> text
-#   i2v   image -> video
+#   i2v   image -> video       v2v  video -> video
 #
 # `vision` and `asr` are accepted as legacy aliases of `i2t` and `stt`
 # until the schema enum is updated.
@@ -269,10 +269,16 @@ filter_provider_models() {
     jq '.data |= map(select(.type == "asr"))'
   ;;
 
-  # reads: model_spec.constraints.model_type (one video list, two directions)
+  # reads: model_spec.constraints.model_type (one video list, three directions)
   venice:t2v)
     jq '.data |= map(select(
       .model_spec.constraints.model_type == "text-to-video"
+    ))'
+  ;;
+
+  venice:v2v)
+    jq '.data |= map(select(
+      .model_spec.constraints.model_type == "video"
     ))'
   ;;
 

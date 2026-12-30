@@ -13,8 +13,8 @@ AI Pipeline (Repository Root)
 ├── tools.sh                # 🐚 Master Tool Dispatcher (Bash - Root level)
 │
 └── config/                 # 🛠️ Auxiliary Tools Schemas
-│   ├── tools.json          # Master Tool Schemas (40 tools - Cloud/Advanced backends)
-│   ├── tools-light.json    # Streamlined Tool Schemas (36 tools - Frugal/Local SLMs)
+│   ├── tools.json          # Master Tool Schemas (41 tools - Cloud/Advanced backends)
+│   ├── tools-light.json    # Streamlined Tool Schemas (37 tools - Frugal/Local SLMs)
 │   ├── tools-lumo.json     # Native tools of Lumo (Proton)
 │
 └── tools/                  # 🛠️ Auxiliary Tools Binaries
@@ -69,17 +69,17 @@ The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the mon
 
 Tool definitions act as the single source of truth for the agent's capability surface:
 
-1. **`tools.json` (Master Suite — 40 tools)**:
+1. **`tools.json` (Master Suite — 41 tools)**:
    * **Filesystem (6)** : `read_file`, `write_file`, `edit_file`, `apply_diff`, `file_glob_search`, `grep_search`.
    * **Web & Search (3)** : `web_search`, `web_fetch`, `web_browse`.
-   * **Multimodal Media (6)** : `create_image`, `edit_image`, `read_image`, `create_video`, `read_video`, `create_avatar`.
+   * **Multimodal Media (7)** : `create_image`, `edit_image`, `read_image`, `create_video`, `edit_video`, `read_video`, `create_avatar`.
    * **Voice & Speech (2)** : `speak` (TTS), `transcribe` (STT).
    * **System & Discovery (6)** : `exec_command`, `exec_shell_command` (alias), `get_datetime`, `get_state`, `get_providers`, `get_models`.
    * **Tor (2)** : `get_current_address`, `get_new_address`.
    * **JARNET P2P Networking (10)** : `jarnet_who`, `jarnet_status`, `jarnet_up`, `jarnet_down`, `jarnet_check`, `jarnet_wait`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_peer_add`.
    * **Desktop (5)** : `desktop_start`, `desktop_status`, `desktop_actions`, `desktop_capture`, `desktop_stop`.
 
-2. **`tools-light.json` (Frugal Suite — 36 tools)**:
+2. **`tools-light.json` (Frugal Suite — 37 tools)**:
    * Optimized for Small Language Models (SLMs) and constrained context windows.
    * Leaves out `edit_file`, `apply_diff`, `grep_search` and `jarnet_wait`.
 

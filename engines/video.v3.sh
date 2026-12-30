@@ -3,19 +3,20 @@
 # ==============================================================================
 # engines/video.v3.sh — Asynchronous video generation engine (config v3)
 # ==============================================================================
-# Text-to-video (video.t2v) and image-to-video (video.i2v) with the protocol
-# declared by the provider's block in config/providers.v3.json: submit, poll,
-# download, validate. Sourced library or standalone CLI (Bash 3.2+). The
-# engine knows protocols, never providers.
+# Text-to-video (video.t2v), image-to-video (video.i2v) and video-to-video
+# (video.v2v: edit, extend, upscale, restore) with the protocol declared by the
+# provider's block in config/providers.v3.json: submit, poll, download,
+# validate. Sourced library or standalone CLI (Bash 3.2+). The engine knows
+# protocols, never providers.
 #
 # Author: Jiab77
 # Collaborator: Claude
-# Version: 0.3.0
+# Version: 0.3.1
 #
 # Contract:
-#   generate_video — prompt (+ image) -> MP4 ("Video created: <path>")
+#   generate_video — prompt (+ image or video) -> MP4 ("Video created: <path>")
 #
-# Protocols (video.t2v/i2v.protocol) and the block fields they read:
+# Protocols (video.t2v/i2v/v2v.protocol) and the block fields they read:
 #   venice-queue       endpoint (queue), status (retrieve); catalogue constraints
 #   zai-async          endpoint, status (async-result); durations, fps, resolutions
 #   openrouter-videos  endpoint (also polled and downloaded from); catalogue limits
@@ -66,11 +67,14 @@ video_v3_help() {
   cat <<'EOF'
 Usage: video.v3.sh [prompt] [options]
   --prompt TEXT       Explicit prompt
-  --image FILE|URL    Image-to-video; without image: text-to-video
+  --image FILE|URL    Image-to-video; without image or video: text-to-video
+  --video FILE|URL    Video-to-video: edit, extend, upscale or restore it (MP4, MOV, WebM);
+                      with --image too (character, reference): --model is required
   --provider NAME     Video provider
   --model NAME        Model; it must belong to that direction
-  --duration N[s]     Duration in seconds (5 and 5s both accepted)
-  --resolution VALUE  Provider resolution, e.g. 1080p or 1920x1080
+  --duration N[s]     Duration in seconds (5 and 5s both accepted); with --video,
+                      left out: the length of the source, where the model allows it
+  --resolution VALUE  Provider resolution, e.g. 1080p or 1920x1080; 2x or 4x to upscale
   --ratio W:H         Aspect ratio, where the protocol takes one
   --fps N             Frames per second, where the block lists 'fps'
   --frames N          Frame count (fal-queue)
@@ -95,7 +99,11 @@ video_v3_deps() {
 }
 
 video_v3_mode() {
-  if [[ $VIDEO_V3_OPERATION == t2v ]]; then printf 'text-to-video'; else printf 'image-to-video'; fi
+  case "$VIDEO_V3_OPERATION" in
+    t2v) printf 'text-to-video' ;;
+    v2v) if [[ $VIDEO_V3_PROTOCOL == venice-queue ]]; then printf 'video'; else printf 'video-to-video'; fi ;;
+    *)   printf 'image-to-video' ;;
+  esac
 }
 
 # video_v3_takes <option> — options each protocol can actually send.
@@ -149,12 +157,15 @@ video_v3_resolve_model() {
   local selector='.'
 
   # venice-queue: the first catalogue model whose constraints accept the
-  # requested duration (and resolution/ratio when set).
+  # requested duration (and resolution/ratio when set). v2v without a duration
+  # also takes "Auto", the length of the source.
   if [[ $VIDEO_V3_PROTOCOL == venice-queue ]]; then
-    selector=$(jq -nr --arg m "$(video_v3_mode)" --arg d "${VIDEO_V3_DURATION}s" \
+    selector=$(jq -nr --arg m "$(video_v3_mode)" --arg d "${VIDEO_V3_DURATION}s" --argjson set "$VIDEO_V3_DURATION_SET" \
       --arg r "$VIDEO_V3_RESOLUTION" --arg a "$VIDEO_V3_RATIO" '
       "(.model_spec.constraints.model_type // \"\") == \($m | tojson)"
-      + " and ((.model_spec.constraints.durations // []) | index(\($d | tojson))) != null"
+      + " and ((.model_spec.constraints.durations // []) | index(\($d | tojson)) != null"
+      + (if $m == "video" and ($set | not) then " or index(\"Auto\") != null" else "" end) + ")"
+      + (if $m == "video" then " and .model_spec.constraints.video_input == true" else "" end)
       + (if $r != "" then " and ((.model_spec.constraints.resolutions // []) | index(\($r | tojson))) != null" else "" end)
       + (if $a != "" then " and ((.model_spec.constraints.aspect_ratios // []) | index(\($a | tojson))) != null" else "" end)
     ')
@@ -172,6 +183,13 @@ video_v3_resolve_model() {
   fi
   ev3_resolve_model "$VIDEO_V3_PROVIDER" "$VIDEO_V3_MODEL" "$selector" || return 1
   VIDEO_V3_MODEL="$EV3_MODEL"
+
+  # "Auto": the provider measures the source, the duration is not sent
+  if [[ $VIDEO_V3_PROTOCOL == venice-queue && $VIDEO_V3_OPERATION == v2v && $VIDEO_V3_DURATION_SET == false ]]; then
+    if [[ -z $EV3_RECORD ]] || jq -e '(.model_spec.constraints.durations // []) | index("Auto") != null' <<< "$EV3_RECORD" >/dev/null; then
+      VIDEO_V3_DURATION=''
+    fi
+  fi
 }
 
 # ── Parameter validation (before any billable call) ─────────────────────────
@@ -228,12 +246,12 @@ video_v3_options() {
   [[ -n $EV3_RECORD ]] || return 0
   case "$VIDEO_V3_PROTOCOL" in
     venice-queue)
-      reason=$(jq -r --arg mode "$(video_v3_mode)" --arg d "${VIDEO_V3_DURATION}s" \
+      reason=$(jq -r --arg mode "$(video_v3_mode)" --arg d "${VIDEO_V3_DURATION:+${VIDEO_V3_DURATION}s}" \
         --arg r "$VIDEO_V3_RESOLUTION" --arg a "$VIDEO_V3_RATIO" \
         --argjson n "${#VIDEO_V3_PROMPT}" --argjson lim "$VIDEO_V3_VENICE_PROMPT_LIMIT" '
         (.model_spec.constraints // {})
         | if (.model_type // "") != $mode then "operation (model_type: \(.model_type // "none"))"
-          elif ((.durations // []) | index($d)) == null then "duration \"\($d)\" (accepted: \((.durations // []) | join(", ")))"
+          elif ($d != "" and ((.durations // []) | index($d)) == null) then "duration \"\($d)\" (accepted: \((.durations // []) | join(", ")))"
           elif ($r != "" and ((.resolutions // []) | index($r)) == null) then "resolution \"\($r)\" (accepted: \((.resolutions // []) | join(", ")))"
           elif ($a != "" and ((.aspect_ratios // []) | index($a)) == null) then "aspect ratio \"\($a)\" (accepted: \((.aspect_ratios // []) | join(", ")))"
           elif $n > (.prompt_character_limit // $lim) then "prompt length (\($n) > \(.prompt_character_limit // $lim) characters)"
@@ -241,7 +259,11 @@ video_v3_options() {
       ' <<< "$EV3_RECORD")
       [[ -z $reason ]] || { video_v3_error "Model '$VIDEO_V3_MODEL' does not accept this $reason."; return 1; }
       if [[ -z $VIDEO_V3_RATIO ]]; then
-        VIDEO_V3_RATIO=$(jq -r '(.model_spec.constraints.aspect_ratios // []) | (index("16:9") // 0) as $i | .[$i] // empty' <<< "$EV3_RECORD" | head -n 1)
+        # A source video keeps its own ratio where the model allows it
+        VIDEO_V3_RATIO=$(jq -r --arg mode "$(video_v3_mode)" '
+          (.model_spec.constraints.aspect_ratios // [])
+          | ((if $mode == "video" then index("auto") // index("adaptive") else null end) // index("16:9") // 0) as $i
+          | .[$i] // empty' <<< "$EV3_RECORD" | head -n 1)
       fi
     ;;
     openrouter-videos)
@@ -299,43 +321,49 @@ video_v3_fal_mapping() {
 
 # ── Request ─────────────────────────────────────────────────────────────────
 
-# A local image is read into a private file (data URL); an https source is
-# passed by reference, never downloaded.
-video_v3_prepare_image() {
-  local mime limit
+# video_v3_prepare_source <image|video> <file or URL> <output> — a local source
+# is read into a private file (data URL); an https one is passed by reference,
+# never downloaded.
+video_v3_prepare_source() {
+  local kind="$1"
+  local source="$2"
+  local output="$3"
+  local formats='PNG, JPEG or WebP' mime limit
 
-  : > "$EV3_WORK/reference"
-  [[ -n $VIDEO_V3_IMAGE ]] || return 0
-  if [[ $VIDEO_V3_IMAGE == https://* ]]; then
-    printf '%s' "$VIDEO_V3_IMAGE" > "$EV3_WORK/reference"
+  : > "$output"
+  [[ -n $source ]] || return 0
+  [[ $kind != video ]] || formats='MP4, MOV or WebM'
+  if [[ $source == https://* ]]; then
+    printf '%s' "$source" > "$output"
     return
   fi
   [[ $VIDEO_V3_PROTOCOL != vercel-video ]] || {
-    video_v3_error 'This protocol accepts a source image by HTTPS URL only.'
+    video_v3_error "This protocol accepts a source $kind by HTTPS URL only."
     return 1
   }
-  [[ -f $VIDEO_V3_IMAGE && -r $VIDEO_V3_IMAGE && ! -L $VIDEO_V3_IMAGE ]] || {
-    video_v3_error 'Input image must be a readable PNG/JPEG file or an HTTPS URL.'
+  [[ -f $source && -r $source && ! -L $source ]] || {
+    video_v3_error "Input $kind must be a readable file ($formats) or an HTTPS URL."
     return 1
   }
-  mime=$(file -b --mime-type "$VIDEO_V3_IMAGE") || return 1
-  case "$mime" in
-    image/jpeg|image/png) ;;
-    image/webp)
+  mime=$(file -b --mime-type "$source") || return 1
+  case "$kind:$mime" in
+    image:image/jpeg|image:image/png) ;;
+    image:image/webp)
       case "$VIDEO_V3_PROTOCOL" in
         venice-queue|xai-videos) ;;
         *) video_v3_error "Protocol '$VIDEO_V3_PROTOCOL' does not accept WebP input; use PNG or JPEG."; return 1 ;;
       esac
     ;;
-    *) video_v3_error 'Input image must be PNG, JPEG or WebP.'; return 1 ;;
+    video:video/mp4|video:video/quicktime|video:video/webm) ;;
+    *) video_v3_error "Input $kind must be $formats."; return 1 ;;
   esac
   limit=$(ev3_field limits.max_upload)
-  if [[ -n $limit ]] && [[ $(wc -c < "$VIDEO_V3_IMAGE" | tr -d ' ') -gt $limit ]]; then
-    video_v3_error "Source image exceeds the ${limit}-byte limit."
+  if [[ -n $limit ]] && [[ $(wc -c < "$source" | tr -d ' ') -gt $limit ]]; then
+    video_v3_error "Source $kind exceeds the ${limit}-byte limit."
     return 1
   fi
-  printf 'data:%s;base64,' "$mime" > "$EV3_WORK/reference" || return 1
-  b64e < "$VIDEO_V3_IMAGE" | tr -d '\r\n' >> "$EV3_WORK/reference"
+  printf 'data:%s;base64,' "$mime" > "$output" || return 1
+  b64e < "$source" | tr -d '\r\n' >> "$output"
 }
 
 video_v3_build_request() {
@@ -343,20 +371,33 @@ video_v3_build_request() {
   local request="$EV3_WORK/request.json"
   local prompt="$EV3_WORK/prompt"
   local reference="$EV3_WORK/reference"
+  local constraints='{}'
 
   case "$VIDEO_V3_PROTOCOL" in
     venice-queue)
+      # The catalogue tells how a model takes its sources
+      [[ -z $EV3_RECORD ]] || constraints=$(jq -c '.model_spec.constraints // {}' <<< "$EV3_RECORD") || return 1
       jq -n \
         --arg m "$VIDEO_V3_MODEL" \
         --rawfile p "$prompt" \
-        --arg d "${VIDEO_V3_DURATION}s" \
+        --arg d "${VIDEO_V3_DURATION:+${VIDEO_V3_DURATION}s}" \
         --arg r "$VIDEO_V3_RESOLUTION" \
         --arg a "$VIDEO_V3_RATIO" \
+        --argjson c "$constraints" \
+        --rawfile v "$EV3_WORK/video" \
         --rawfile i "$reference" '
-        {model: $m, prompt: $p, duration: $d}
-        + (if $r != "" then {resolution: $r} else {} end)
+        {model: $m}
+        + (if $p != "" then {prompt: $p} else {} end)
+        + (if $d != "" then {duration: $d} else {} end)
+        + (if ($r | test("^[124]x$")) then {upscale_factor: ($r[:1] | tonumber)}
+           elif $r != "" then {resolution: $r} else {} end)
         + (if $a != "" then {aspect_ratio: $a} else {} end)
-        + (if $i != "" then {image_url: $i} else {} end)
+        + (if $v == "" then {}
+           elif $c.video_input == false then {reference_video_urls: [$v]}
+           else {video_url: $v} end)
+        + (if $i == "" then {}
+           elif $v != "" and ($c | keys | any(startswith("reference_image"))) then {reference_image_urls: [$i]}
+           else {image_url: $i} end)
       ' > "$request"
     ;;
     zai-async)
@@ -728,25 +769,26 @@ generate_video() (
   set -o pipefail
   umask 077
 
-  local prompt='' image='' resume='' generation_args=false rc
+  local prompt='' image='' video='' resume='' generation_args=false rc
   local VIDEO_V3_PROVIDER="${VIDEO_PROVIDER:-}"
   local VIDEO_V3_MODEL='' VIDEO_V3_OPERATION='' VIDEO_V3_BLOCK='' VIDEO_V3_PROTOCOL=''
   local VIDEO_V3_ENDPOINT='' VIDEO_V3_STATUS_URL='' VIDEO_V3_DOWNLOAD_BASE=''
   local VIDEO_V3_UPSTREAM='' VIDEO_V3_JOB_ID='' VIDEO_V3_DOWNLOAD_URL=''
   local VIDEO_V3_RESULT_URL='' VIDEO_V3_OPERATION_JSON=''
-  local VIDEO_V3_PROMPT='' VIDEO_V3_IMAGE='' VIDEO_V3_DURATION='' VIDEO_V3_DURATION_SET=false
+  local VIDEO_V3_PROMPT='' VIDEO_V3_IMAGE='' VIDEO_V3_VIDEO='' VIDEO_V3_DURATION='' VIDEO_V3_DURATION_SET=false
   local VIDEO_V3_RESOLUTION='' VIDEO_V3_RATIO='' VIDEO_V3_FPS='' VIDEO_V3_FRAMES=''
   local EV3_WORK='' EV3_DRY_RUN=false
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --help|-h) video_v3_help; return 0 ;;
-      --prompt|--image|--model|--provider|--duration|--resolution|--ratio|--fps|--frames|--resume)
+      --prompt|--image|--video|--model|--provider|--duration|--resolution|--ratio|--fps|--frames|--resume)
         [[ $# -ge 2 && -n $2 ]] || { video_v3_error "Missing value for $1."; return 1; }
         [[ $1 == --resume ]] || generation_args=true
         case "$1" in
           --prompt)     prompt="$2" ;;
           --image)      image="$2" ;;
+          --video)      video="$2" ;;
           --model)      VIDEO_V3_MODEL="$2" ;;
           --provider)   VIDEO_V3_PROVIDER="$2" ;;
           --duration)   VIDEO_V3_DURATION="$2"; VIDEO_V3_DURATION_SET=true ;;
@@ -779,9 +821,17 @@ generate_video() (
     return
   fi
 
+  [[ -z $image || -z $video || -n $VIDEO_V3_MODEL ]] || {
+    video_v3_error '--image and --video together need --model: only some models take both.'
+    return 1
+  }
   VIDEO_V3_PROMPT="${prompt:-$VIDEO_V3_DEFAULT_PROMPT}"
   VIDEO_V3_IMAGE="$image"
-  if [[ -n $image ]]; then
+  VIDEO_V3_VIDEO="$video"
+  if [[ -n $video ]]; then
+    VIDEO_V3_OPERATION=v2v
+    VIDEO_V3_PROMPT="$prompt"   # No default: upscaling refuses a prompt, and an edit must be asked for
+  elif [[ -n $image ]]; then
     VIDEO_V3_OPERATION=i2v
   else
     VIDEO_V3_OPERATION=t2v
@@ -804,7 +854,7 @@ generate_video() (
   if [[ $EV3_DRY_RUN == true ]]; then
     trap 'rm -rf "$EV3_WORK"' EXIT
   else
-    trap 'rm -f "$EV3_WORK/reference" "$EV3_WORK/prompt" "$EV3_WORK/request.json" "$EV3_WORK/catalogue.raw" "$EV3_WORK/catalogue.json"; [[ -e "$EV3_WORK/job.json" ]] || rm -rf "$EV3_WORK"' EXIT
+    trap 'rm -f "$EV3_WORK/reference" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json" "$EV3_WORK/catalogue.raw" "$EV3_WORK/catalogue.json"; [[ -e "$EV3_WORK/job.json" ]] || rm -rf "$EV3_WORK"' EXIT
   fi
 
   video_v3_resolve_provider || return 1
@@ -814,13 +864,14 @@ generate_video() (
   video_v3_fal_mapping || return 1
 
   printf '%s' "$VIDEO_V3_PROMPT" > "$EV3_WORK/prompt" || return 1
-  video_v3_prepare_image || return 1
+  video_v3_prepare_source image "$VIDEO_V3_IMAGE" "$EV3_WORK/reference" || return 1
+  video_v3_prepare_source video "$VIDEO_V3_VIDEO" "$EV3_WORK/video" || return 1
   video_v3_build_request || return 1
   video_v3_submit
   rc=$?
   [[ $rc -ne $EV3_DRY_STOP ]] || return 0
   [[ $rc -eq 0 ]] || return 1
-  rm -f "$EV3_WORK/reference" "$EV3_WORK/prompt" "$EV3_WORK/request.json"
+  rm -f "$EV3_WORK/reference" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json"
   video_v3_poll
 )
 

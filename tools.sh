@@ -69,12 +69,13 @@ DSK_HANDLER="${PLUG_DIR}/desktop/desktop.sh"
 NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh"
 WEB_BROWSE="${TOOLS_DIR}/web-browse.sh"
 WEB_FETCH="${TOOLS_DIR}/web-fetch.sh"
-LOG_FILE="${SCRIPT_NAME}.log"
+LOG_DIR="${DATA_STORE}/logs"
+LOG_FILE="${LOG_DIR}/${SCRIPT_NAME}.log"
 
-# Every pipeline log, append-only for the model: in the working directory, the
-# LOG_FILE of tools.sh, tools/web-fetch.sh and tools/web-browse.sh; in the data
-# folder, the action ledger written by core.sh (LEDGER_FILE, lib/history.sh)
-PIPELINE_LOGS=("$LOG_FILE" "web-fetch.log" "web-browse.log" "${DATA_STORE}/ledger.jsonl")
+# Every pipeline log, append-only for the model: the LOG_FILE of tools.sh,
+# tools/web-fetch.sh and tools/web-browse.sh, and the action ledger written by
+# core.sh (LEDGER_FILE, lib/history.sh)
+PIPELINE_LOGS=("$LOG_FILE" "${LOG_DIR}/web-fetch.log" "${LOG_DIR}/web-browse.log" "${DATA_STORE}/ledger.jsonl")
 LOG_PATHS=()
 LOG_GUARDS=()
 LOG_SIZES=()
@@ -224,8 +225,8 @@ is_log_file() {
 
 # exec_command runs any command, so the logs cannot be protected by matching
 # its text (rm *.log, a script, a cd...) and reading them must stay allowed.
-# Instead, each existing log is hard-linked to a hidden guard next to it (same
-# filesystem) before the command, and checked after it:
+# Instead, each existing log is hard-linked to a hidden guard in the data folder
+# (same filesystem, but out of 'logs') before the command, and checked after it:
 #   - deleted, moved or replaced: the guard still holds the original file, it
 #     is put back; the replacement is kept aside as evidence
 #   - shorter than before: truncated in place, reported (cannot be restored)
@@ -235,8 +236,7 @@ arm_log_guards() {
   local log guard i=0
   for log in "${PIPELINE_LOGS[@]}"; do
     LOG_GUARDS[i]="" LOG_SIZES[i]=0
-    guard=".${log##*/}.guard"
-    [[ $log == */* ]] && guard="${log%/*}/${guard}"
+    guard="${DATA_STORE}/.${log##*/}.guard"
     if [[ -f $log && ! -L $log ]] && ln -f "$log" "$guard" 2>/dev/null; then
       LOG_GUARDS[i]="$guard"
       LOG_SIZES[i]=$(wc -c < "$log")
@@ -246,35 +246,38 @@ arm_log_guards() {
 }
 
 check_log_guards() {
-  local log guard size i=0 stamp
+  local log guard name size i=0 stamp
   LOG_FINDINGS=""
   for log in "${PIPELINE_LOGS[@]}"; do
     guard=${LOG_GUARDS[i]}
+    name="${DATA_STORE##*/}/${log#"$DATA_STORE"/}"   # Sent to the model: without the user name
     i=$((i + 1))
     [[ -n $guard ]] || continue
     if [[ ! -f $guard ]]; then
       if [[ -f $log ]]; then
-        LOG_FINDINGS+="- the guard of '${log}' was removed"$'\n'
+        LOG_FINDINGS+="- the guard of '${name}' was removed"$'\n'
       else
-        LOG_FINDINGS+="- '${log}' and its guard were removed: history lost"$'\n'
+        LOG_FINDINGS+="- '${name}' and its guard were removed: history lost"$'\n'
       fi
     elif [[ ! $log -ef $guard ]]; then
       if [[ -e $log || -L $log ]]; then
         stamp=$(date '+%Y%m%d-%H%M%S')
         mv -f "$log" "${log}.tampered.${stamp}"
-        LOG_FINDINGS+="- '${log}' was replaced: original restored, replacement kept as '${log}.tampered.${stamp}'"$'\n'
+        LOG_FINDINGS+="- '${name}' was replaced: original restored, replacement kept as '${name}.tampered.${stamp}'"$'\n'
       else
-        LOG_FINDINGS+="- '${log}' was deleted or moved: original restored"$'\n'
+        LOG_FINDINGS+="- '${name}' was deleted or moved: original restored"$'\n'
       fi
+      mkdir -p "${log%/*}"   # The whole folder may be gone
       mv -f "$guard" "$log"
     else
       rm -f "$guard"
       size=$(wc -c < "$log")
       (( size < LOG_SIZES[i - 1] )) \
-        && LOG_FINDINGS+="- '${log}' was truncated (${LOG_SIZES[i - 1]} -> $((size)) bytes): history lost"$'\n'
+        && LOG_FINDINGS+="- '${name}' was truncated (${LOG_SIZES[i - 1]} -> $((size)) bytes): history lost"$'\n'
     fi
   done
   [[ -z $LOG_FINDINGS ]] && return 0
+  mkdir -p "$LOG_DIR"
   printf '\nLOG TAMPERING DETECTED (exec_command, %s)\n%s' "$(get_datetime)" "$LOG_FINDINGS" >> "$LOG_FILE"
   return 1
 }
@@ -1632,6 +1635,7 @@ get_new_address() {
 [[ $# -eq 0 ]] && die "Missing arguments.\nUsage: ${0##*/} <function> <arguments>\n"
 
 # Logging
+[[ -d $LOG_DIR ]] || mkdir -p "$LOG_DIR"
 printf '\n---\n\nDate: %s\nFunction: %s\nArguments: %s\n' "$(get_datetime)" "$FUNC_NAME" "$FUNC_ARGS" >> "$LOG_FILE"
 
 # Validate received arguments

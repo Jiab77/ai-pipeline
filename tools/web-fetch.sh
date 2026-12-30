@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.4.9
+# Version: 0.4.10
 # ==============================================================================
 
 # Options
@@ -32,6 +32,7 @@ URL=""
 
 # Self-Discovery Paths (Dynamic Sandbox & Root Mounting)
 AIDE_ROOT="${AIDE_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+DATA_STORE="${AIDE_DATA_DIR:-${AIDE_ROOT}/data}"
 CONFIG_DIR="${AIDE_CONF_DIR:-${AIDE_ROOT}/config}"
 LIB_DIR="${AIDE_LIB_DIR:-${AIDE_ROOT}/lib}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,7 +43,8 @@ BIN_CURL_IMP=$(command -v curl-impersonate 2>/dev/null)
 BIN_HTMLQ=$(command -v htmlq 2>/dev/null)
 SCRIPT_FILE="${0##*/}"
 SCRIPT_NAME="${SCRIPT_FILE%.*}"
-LOG_FILE="${SCRIPT_NAME}.log"
+LOG_DIR="${DATA_STORE}/logs"
+LOG_FILE="${LOG_DIR}/${SCRIPT_NAME}.log"
 # shellcheck disable=SC2034  # read by load_tor_config (lib/clients.sh)
 TOR_CONFIG="${CONFIG_DIR}/torrc"
 WEB_BROWSE_TOOL="${SCRIPT_DIR}/web-browse.sh"
@@ -2055,6 +2057,7 @@ main() {
 }
 
 # Logging
+[[ -d $LOG_DIR ]] || mkdir -p "$LOG_DIR"
 echo -e "\n---\n\nDate: $(date '+%Y-%m-%d %H:%M:%S')\nArguments: $*" >> "$LOG_FILE"
 
 # Main

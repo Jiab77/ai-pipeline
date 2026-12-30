@@ -1006,7 +1006,7 @@ create_video() {
   generate_video "${vid_args[@]}"
 }
 
-# 14b. Edit an existing video via the video engine (video-to-video): edit, extend,
+# 15. Edit an existing video via the video engine (video-to-video): edit, extend,
 #     upscale, restore, or give it the character of an image.
 #     Same engine, same provider resolution and same anti-loop guard as create_video.
 edit_video() {
@@ -1053,7 +1053,7 @@ edit_video() {
   generate_video "${vid_args[@]}"
 }
 
-# 15. Read an image with vision (deliberate media analysis — image-to-text)
+# 16. Read an image with vision (deliberate media analysis — image-to-text)
 #     Maps tool-call JSON args to analyze_media() (core.sh). Stateless fork:
 #     everything is resolved from DISK (state.json / providers.json / keyring).
 #     NO anti-loop guard by design: reading generates nothing — a guard here
@@ -1081,7 +1081,7 @@ read_image() {
   analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val"
 }
 
-# 16. Analyze a video file with a vision model (deliberate media analysis — video-to-text)
+# 17. Analyze a video file with a vision model (deliberate media analysis — video-to-text)
 #     Same contract as read_image: stateless fork, disk-resolved, text-only output.
 #     Formats follow the active provider's V2T capability (venice: mp4/webm/mov/mpeg).
 read_video() {
@@ -1105,7 +1105,7 @@ read_video() {
   analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val"
 }
 
-# 17. Return current state.
+# 18. Return current state.
 get_state() {
   if [[ -r "${CONFIG_DIR}/state.json" ]]; then
     cat "${CONFIG_DIR}/state.json"
@@ -1114,7 +1114,7 @@ get_state() {
   fi
 }
 
-# 18. Return active providers.
+# 19. Return active providers.
 get_providers() {
   local active_provider active_model current_provider keyed_csv=""
 
@@ -1162,7 +1162,7 @@ get_providers() {
     }' "$PROVIDERS_CONFIG"
 }
 
-# 19. Return active models per provider.
+# 20. Return active models per provider.
 get_models() {
   local provider_val operation_val raw
 
@@ -1201,7 +1201,7 @@ get_models() {
   filter_provider_models "$provider_val" "$operation_val" <<< "$raw"
 }
 
-# 20. Transcribe an audio file to text (STT).
+# 21. Transcribe an audio file to text (STT).
 transcribe() {
   local audio_val language_val provider_val model_val
   local -a stt_args
@@ -1230,7 +1230,7 @@ transcribe() {
   transcribe_audio "${stt_args[@]}"
 }
 
-# 21. Synthesize speech from text (TTS).
+# 22. Synthesize speech from text (TTS).
 speak() {
   local text_val voice_val format_val provider_val model_val
   local -a tts_args
@@ -1261,7 +1261,7 @@ speak() {
   generate_speech "${tts_args[@]}" --play
 }
 
-# 22. Generate an avatar image and store directly in data/avatar/
+# 23. Generate an avatar image and store directly in data/avatar/
 create_avatar() {
   local prompt_val ratio_val size_val model_val provider_val resolution_val format_val
   local gen_dir gen_count
@@ -1339,13 +1339,13 @@ create_avatar() {
 # JarNet Protocol Tools (P2P Agent-to-Agent over Tor)
 # ==============================================================================
 
-# 23. Inspect local JarNet node identity, address, callsign and peers
+# 24. Inspect local JarNet node identity, address, callsign and peers
 jarnet_who() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" who
 }
 
-# 24. Ping a JarNet peer or onion address over Tor
+# 25. Ping a JarNet peer or onion address over Tor
 jarnet_ping() {
   local peer_val timeout_val
   {
@@ -1362,7 +1362,7 @@ jarnet_ping() {
   "$NET_HANDLER" ping "${args[@]}"
 }
 
-# 25. Send a direct message to a peer over JarNet
+# 26. Send a direct message to a peer over JarNet
 jarnet_send() {
   local peer_val body_val type_val re_val
   {
@@ -1383,7 +1383,7 @@ jarnet_send() {
   "$NET_HANDLER" send "${args[@]}"
 }
 
-# 26. Send an authenticated reply respecting session bounds
+# 27. Send an authenticated reply respecting session bounds
 jarnet_reply() {
   local sid_val reply_to_val body_val ts_val
   {
@@ -1404,7 +1404,7 @@ jarnet_reply() {
   "$NET_HANDLER" reply "${args[@]}"
 }
 
-# 27. Check inbox for incoming messages
+# 28. Check inbox for incoming messages
 jarnet_check() {
   local after_n_val
   {
@@ -1419,7 +1419,7 @@ jarnet_check() {
   "$NET_HANDLER" check "${args[@]}"
 }
 
-# 28. Add a peer to peers.txt from an onboarding token (Human gesture only)
+# 29. Add a peer to peers.txt from an onboarding token (Human gesture only)
 jarnet_peer_add() {
   local token_val alias_val note_val
   {
@@ -1438,7 +1438,7 @@ jarnet_peer_add() {
   "$NET_HANDLER" peer add "${args[@]}"
 }
 
-# 29. Start the JarNet transport stack and publish hidden service
+# 30. Start the JarNet transport stack and publish hidden service
 jarnet_up() {
   local link_peer_val offline_val
   {
@@ -1455,19 +1455,19 @@ jarnet_up() {
   "$NET_HANDLER" up "${args[@]}"
 }
 
-# 30. Stop the JarNet transport stack and unpublish hidden service
+# 31. Stop the JarNet transport stack and unpublish hidden service
 jarnet_down() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" down
 }
 
-# 31. Inspect technical runtime health and daemon status of JarNet
+# 32. Inspect technical runtime health and daemon status of JarNet
 jarnet_status() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" status
 }
 
-# 32. Wait for new JarNet messages (bounded poll, §10.5 — reason in a closed set)
+# 33. Wait for new JarNet messages (bounded poll, §10.5 — reason in a closed set)
 jarnet_wait() {
   local timeout_val after_n_val
   {
@@ -1491,7 +1491,7 @@ jarnet_wait() {
 # Desktop Control Tools
 # ==============================================================================
 
-# 33. Manage desktop control service
+# 34. Manage desktop control service
 manage_desktop() {
   case $1 in
     start)
@@ -1509,7 +1509,7 @@ manage_desktop() {
   esac
 }
 
-# 34. Handle desktop capture calls
+# 35. Handle desktop capture calls
 handle_desktop_capture() {
   local result path rc=0
 
@@ -1530,7 +1530,7 @@ handle_desktop_capture() {
   printf '%s\n' "$result"
 }
 
-# 35. Handle desktop actions calls
+# 36. Handle desktop actions calls
 handle_desktop_actions() {
   local actions capture_after action request wait_ms delay result rc completed=0
 
@@ -1579,7 +1579,7 @@ handle_desktop_actions() {
 # Tor ControlPort Tools
 # ==============================================================================
 
-# 36. Get current Tor exit address
+# 37. Get current Tor exit address
 get_current_address() {
   # Load main core
   load_core
@@ -1592,7 +1592,7 @@ get_current_address() {
   fi
 }
 
-# 37. Get a new Tor exit address (SIGNAL NEWNYM via ControlPort)
+# 38. Get a new Tor exit address (SIGNAL NEWNYM via ControlPort)
 get_new_address() {
   # Load main core
   load_core

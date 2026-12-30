@@ -534,7 +534,7 @@ jarn_ping() {  # <peer|onion> [timeout_s=45]
   local rc=0 http t0 t1 dur
   addr=$(jarn_peer_addr "$peer")
   if [[ ! $addr =~ ^[a-z2-7]{56}$ ]]; then
-    jq -rc -n --arg p "$peer" '{ok:false, issue:"refused", error:"invalid address (56 expected)", peer:$p}'
+    jq -rc -n --arg p "$peer" '{ok:false, issue:"refused", error:"invalid or unknown peer: not in your peers, nor a 56-character address", peer:$p}'
     return 3
   fi
   [[ $tmo =~ ^[1-9][0-9]*$ ]] || {
@@ -577,7 +577,7 @@ jarn_send() {  # <peer|onion> <body> [type] [re] [reply_to] [sid] -> JSON on std
   addr=$(jarn_peer_addr "$peer")
   if [[ ! $addr =~ ^[a-z2-7]{56}$ ]]; then
     jq -rc -n --arg p "$peer" --argjson n "${#addr}" \
-      '{ok:false, issue:"refused", error:"invalid address (56 expected)", peer:$p, len:$n}'
+      '{ok:false, issue:"refused", error:"invalid or unknown peer: not in your peers, nor a 56-character address", peer:$p, len:$n}'
     return 3
   fi
 
@@ -999,7 +999,7 @@ jarn_reply() {  # <sid> <reply_to> <body> [ts-of-the-message]
 
   # (a) form, before any use: onion v3, 56 base32 characters, no port
   if [[ ! $target =~ ^[a-z2-7]{56}$ ]]; then
-    jq -rc -n --arg t "$target" '{ok:false, issue:"refused", error:"invalid reply_to (56 base32 expected)", target:$t}'
+    jq -rc -n --arg t "$target" '{ok:false, issue:"refused", error:"invalid or unknown reply_to: not in your peers, nor a 56-character address", target:$t}'
     return 3
   fi
   # (c) loop: never answer my own address

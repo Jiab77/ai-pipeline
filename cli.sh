@@ -188,6 +188,9 @@ run_chat() {
     # Skip processing if empty input
     [[ -z $USER_MSG ]] && continue
 
+    # Several spaces after "/load": keep one
+    while [[ $USER_MSG == "/load  "* ]]; do USER_MSG="/load ${USER_MSG#"/load  "}"; done
+
     # Files dropped after "/load ": the only pasted block that stays a command, and only if every line is a path
     if [[ $USER_MSG == "/load "*$'\n'* ]]; then
       local dropped_files ; dropped_files=$(join_dropped_files "$USER_MSG") && USER_MSG="$dropped_files"
@@ -756,7 +759,7 @@ EOF
             fi
             echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
           else
-            log_warn "Unable to load file: ${CLR_B_RED}${file}${ANSI_RESET} (File not found or missing required permissions)"
+            log_warn "Unable to load file: ${CLR_B_RED}${file//\\/\\\\}${ANSI_RESET} (File not found or missing required permissions)"
           fi
         done
       ;;

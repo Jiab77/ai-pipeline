@@ -108,6 +108,23 @@
   .code-block .grn { color: #00b5ad; }
   .code-block .dim { color: #6b7280; }
 
+  /* ── Try It in Your Browser ── */
+  .browser {
+    display: grid; grid-template-columns: 3fr 2fr; gap: 1.75rem; align-items: center;
+  }
+  .browser img {
+    display: block; width: 100%; height: auto; border-radius: 10px;
+    border: 1px solid rgba(0,181,173,0.15);
+  }
+  .browser p, .browser ol { font-size: 0.92rem; color: #9ca3af; line-height: 1.65; }
+  .browser .caption { margin-top: 0.6rem; text-align: center; }
+  .browser ol { padding-left: 1.2rem; margin: 0.8rem 0; }
+  .browser ol li { padding: 0.2rem 0; }
+  .browser ol li::marker { color: #00b5ad; }
+  .browser a { color: #00b5ad; text-decoration: none; }
+  .browser a:hover { text-decoration: underline; }
+  .browser code { font-family: "SF Mono", "Fira Code", monospace; font-size: 0.85rem; color: #00b5ad; }
+
   /* ── Buttons ── */
   .actions {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem;
@@ -121,11 +138,6 @@
     background: #00b5ad; color: #0c0e17;
   }
   .btn-primary:hover { background: #00d4cb; transform: scale(1.03); }
-  .btn-ghost {
-    background: transparent; color: #c8ccd4;
-    border: 1px solid rgba(255,255,255,0.12);
-  }
-  .btn-ghost:hover { border-color: rgba(0,181,173,0.5); color: #fff; }
 
   /* ── Footer ── */
   footer {
@@ -137,7 +149,7 @@
 
   /* ── Responsive ── */
   @media (max-width: 768px) {
-    .cards { grid-template-columns: 1fr; }
+    .cards, .browser { grid-template-columns: 1fr; }
     header h1 { font-size: 1.8rem; }
     .code-block { font-size: 0.78rem; padding: 1rem; }
   }
@@ -215,17 +227,36 @@
     <span class="badge">🌐 Runs in the browser (<a href="https://unkernel.dev">Unkernel</a>)</span>
   </div>
 
+  <!-- ── Try It in Your Browser ── -->
+  <div class="quickstart" id="browser">
+    <h2>Try It in Your Browser</h2>
+    <div class="browser">
+      <div>
+        <a href="unkernel-running-avatar-jarnet.png"><img src="unkernel-running-avatar-jarnet.png" width="1366" height="736" loading="lazy" alt="A.I.D.E running in Unkernel, with its avatar on the desktop"></a>
+        <p class="caption"><a href="https://github.com/jiab77/ai-pipeline#-try-it-in-your-browser">Settings in pictures, avatar and limits</a></p>
+      </div>
+      <div>
+        <p>Nothing to install: <a href="https://github.com/pithings/unkernel">Unkernel</a> runs a real Linux system inside a browser tab. Your own system is never touched.</p>
+        <ol>
+          <li>Open <a href="https://unkernel.dev">unkernel.dev</a> in a recent browser, in a normal window, not a private one.</li>
+          <li>In its settings, give it 4 CPUs, 2 GiB of memory and a 10 GiB disk, then reboot it.</li>
+          <li>In its terminal, run the <a href="#quickstart">one-liner</a> below, then <code>aide</code>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Quick Start ── -->
   <div class="quickstart" id="quickstart">
     <h2>Quick Start</h2>
     <div class="code-block">
       <p>
-        <span class="cmt"># Try it without installing: open https://unkernel.dev, then in its terminal</span><br>
+        <span class="cmt"># Install it on Linux, macOS, WSL, Termux or Unkernel</span><br>
         <span class="grn">curl -fsSL</span> https://raw.githubusercontent.com/jiab77/ai-pipeline/main/install.sh <span class="dim">|</span> <span class="grn">bash</span>
       </p>
       <br>
       <p>
-        <span class="cmt"># Same one-liner on Linux, macOS, WSL or Termux, then run it</span><br>
+        <span class="cmt"># Then run it</span><br>
         <span class="grn">aide</span>
       </p>
       <br>
@@ -271,8 +302,6 @@
   <!-- ── CTA ── -->
   <div class="actions">
     <a href="https://github.com/jiab77/ai-pipeline" class="btn btn-primary">View on GitHub</a>
-    <a href="#quickstart" class="btn btn-ghost">Quick Start</a>
-    <a href="https://github.com/jiab77/ai-pipeline#-try-it-in-your-browser" class="btn btn-ghost">Try in your browser</a>
   </div>
 
   <!-- ── Footer ── -->

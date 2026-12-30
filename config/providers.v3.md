@@ -77,14 +77,14 @@ left as is (no network).
 
 ## Capability blocks
 
-Paths: `voice.tts`, `voice.stt`, `image.t2i`, `image.i2i`, `video.t2v`, `video.i2v`.
+Paths: `voice.tts`, `voice.stt`, `image.t2i`, `image.i2i`, `video.t2v`, `video.i2v`, `video.v2v`.
 
 ### Common fields
 
 | Field | Type | Meaning |
 |---|---|---|
 | `protocol` | string | **Required.** One name from the closed list below |
-| `endpoint` | string | Full URL (may contain `account.placeholder`). Not used by `local-*` |
+| `endpoint` | string, object | Full URL (may contain `account.placeholder`). Not used by `local-*`. In `image.i2i`, an object when the provider has two addresses: `{"single": …, "multi": …}`, for one image and for several |
 | `default` | string | Default model id |
 | `models` | list | Static model list. Present ⇒ `--model` must be in it (unless `variants_by: "listed"`) and no catalogue is read |
 | `catalogue` | object | How to discover/check models when `models` is absent (see below) |
@@ -164,8 +164,9 @@ A model matching no variant is refused.
 | `resolutions` | Accepted tiers, sent the way they are spelled here (xai: `1k`). Absent ⇒ checked against the model's catalogue metadata (venice, openrouter) |
 | `image_field` | Multipart field name of the source image for `openai-images-edit` (`image` or `image[]`) |
 | `mask` | `true` if the edit protocol accepts `--mask` |
+| `max_images` | Most images per edit (openai, vercel). `venice` and `openrouter` publish it per model in their catalogue; absent elsewhere ⇒ a single image |
 
-### Video (`video.t2v`, `video.i2v`)
+### Video (`video.t2v`, `video.i2v`, `video.v2v`)
 
 | Field | Meaning |
 |---|---|
@@ -214,14 +215,14 @@ Request → response, as implemented. Details come from the provider docs (2026-
 - `openai-responses-image` — `POST endpoint` (`/v1/responses`) with the `image_generation` tool → `output[].result`.
 - `chat-image` — chat/completions `{model, messages, modalities:["text","image"]}`, source image as `image_url` part for i2i → `choices[0].message.images[0].image_url.url`.
 - `openrouter-images` — JSON `{model, prompt, aspect_ratio?, resolution?, input_references?}` (t2i and i2i).
-- `venice-images` / `venice-images-edit` — Venice native bodies (`aspect_ratio`, `format`, `resolution` for generation, `image` as base64).
+- `venice-images` / `venice-images-edit` — Venice native bodies (`aspect_ratio`, `format`, `resolution` for generation, `image` as base64). Several images: `{modelId, prompt, images:[…], aspect_ratio?}` on `endpoint.multi`.
 - `hf-image` — `POST endpoint/<model>` JSON `{inputs}` → raw image bytes.
 
 ### Video (asynchronous: submit → poll → download)
 
 | Protocol | Submit body | Job id | Poll | Result |
 |---|---|---|---|---|
-| `venice-queue` | `{model, prompt, duration:"Ns", resolution?, aspect_ratio?, image_url?}` | `queue_id` | `POST status {model, queue_id}` | media bytes, or `download_url` (no key) |
+| `venice-queue` | `{model, prompt, duration:"Ns", resolution?, aspect_ratio?, image_url?, video_url?, reference_image_urls?, reference_video_urls?, reference_audio_urls?}` | `queue_id` | `POST status {model, queue_id}` | media bytes, or `download_url` (no key) |
 | `zai-async` | `{model, prompt, duration, fps, size?, image_url:[…]}` | `id` | `GET status/<id>` → `task_status` | `video_result[0].url` (no key) |
 | `openrouter-videos` | `{model, prompt, duration, resolution?, aspect_ratio?, frame_images?}` | `id` | `GET endpoint/<id>` | `endpoint/<id>/content?index=0` (key) |
 | `vercel-video` | `{prompt, duration, n:1, resolution?, aspect_ratio?, image?}`, header `ai-model-id` | `operation.gatewayJobId` | `POST status {operation}` | `videos[0]` url (no key) or base64 |

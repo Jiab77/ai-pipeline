@@ -104,7 +104,8 @@ curl() {
         input_modalities: [{type: "text"}, {type: "image"}, {type: "audio"}],
         output_modalities: [{type: "image"}, {type: "video"}],
         supported_durations: [5, 10], supported_frame_images: ["first_frame"],
-        supported_resolutions: ["720p"], supported_aspect_ratios: ["16:9"]
+        supported_resolutions: ["720p"], supported_aspect_ratios: ["16:9"],
+        supported_parameters: {input_references: {type: "range", min: 0, max: 14}}
       }]}' > "$out"
     ;;
     */models|*/models\?*|*/models/)

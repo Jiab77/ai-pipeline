@@ -44,6 +44,7 @@ The story behind its browser tool was published in [Phrack #73](https://phrack.o
 - [🛡️ Security and privacy](#️-security-and-privacy)
 - [🔧 Under the hood](#-under-the-hood)
 - [🧩 Extra integration](#-extra-integration)
+- [🐛 Known issues](#-known-issues)
 - [👥 Credits](#-credits)
 - [🙏 Acknowledgments](#-acknowledgments)
 - [⚖️ License and roadmap](#️-license-and-roadmap)
@@ -330,7 +331,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `/voice [provider]` | Text-to-speech provider (`local` eSpeak, `openai`, `openrouter`…) |
 | `/speech [provider]` | Speech-to-text provider (`local` Whisper, `groq`, `openai`…) |
 | `/draw <prompt> [...]` | Generate an image (`--ratio`, `--size`, `--model`, `--provider`) |
-| `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--video`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
+| `/imagine <prompt> [...]` | Generate a video (`--ratio`, `--resolution`, `--image`, `--video`, `--reference`, `--model`, `--provider`, `--duration`, `--fps`, `--frames`) |
 | `/thinking [on\|off]` | Show or hide the model's reasoning |
 | `/preview [on\|off]` | Show or hide generated images in the terminal (needs `chafa`) |
 | `/effort [level]` | Reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
@@ -537,6 +538,14 @@ On the home screen: long press, then **Widgets** → **Termux:Widget** → 1x1, 
 To share files between your phone and your computer, **[LocalSend](https://localsend.org/)** works well on both.
 
 </details>
+
+## 🐛 Known issues
+
+- **Disabled providers.** Infomaniak, Mistral AI and Proton cannot be selected in this release.
+- **Not through Tor.** Groq, Liquid AI and X.AI are reached directly, so they see your IP address.
+- **Several images in one edit.** Checked with real requests on Venice AI only. On OpenAI, OpenRouter and Vercel AI Gateway, it follows their documentation. The other providers take one image.
+
+If something does not work as described, please [open an issue](https://github.com/jiab77/ai-pipeline/issues).
 
 ## 👥 Credits
 

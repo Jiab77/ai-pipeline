@@ -9,11 +9,11 @@
 #
 # Author: Jiab77
 # Collaborator: Claude
-# Version: 0.3.1
+# Version: 0.3.2
 #
 # Contract:
 #   generate_image — prompt -> image; the last stdout line is the bare path
-#   modify_image   — prompt + image (+ mask) -> image; same output contract
+#   modify_image   — prompt + image(s) (+ mask) -> image; same output contract
 #
 # Protocols (image.t2i/i2i.protocol):
 #   chat-image              chat/completions with modalities [text, image]
@@ -24,10 +24,11 @@
 #   openai-responses-image  Responses API with the image_generation tool
 #   openrouter-images       JSON {model, prompt, aspect_ratio?, resolution?, input_references?}
 #   venice-images           Venice native generate (model constraints from the catalogue)
-#   venice-images-edit      Venice native edit (raw base64 image)
+#   venice-images-edit      Venice native edit (raw base64 image); several images: endpoint.multi
 # Accepted options come from the block: "options" (size, ratio, format, resolution)
 # and the optional "sizes", "ratios", "formats", "resolutions" lists; "params" are static extra
 # body fields; "variants_by"/"variants" pick another protocol per model.
+# An edit takes one image, up to "max_images", or what the catalogue publishes.
 #
 # Dependencies: core.sh (keyring), engines/common.v3.sh, jq, curl, file,
 #               base64, ffprobe, ffmpeg, exiftool (metadata strip).
@@ -73,7 +74,8 @@ Usage: image.v3.sh [edit] [--prompt TEXT] [options]
   --ratio W:H          Aspect ratio, where the provider block accepts 'ratio'
   --resolution TIER    Resolution tier (1K, 2K...), where the provider block accepts 'resolution'
   --format FMT         Output format, where the provider block accepts 'format'
-  --image FILE         Required for edit; PNG, JPEG or WebP
+  --image FILE         Required for edit; PNG, JPEG or WebP. Can be repeated where the
+                       provider takes several: the first one is the image to edit
   --mask FILE          PNG with alpha, same dimensions (blocks with "mask": true)
   --dry-run            Print the request that would be sent, send nothing
   --help               Show this help
@@ -93,9 +95,19 @@ img_v3_deps() {
 
 # ── Resolution ──────────────────────────────────────────────────────────────
 
+# img_v3_max_images — jq expression, on a catalogue record: most images per edit.
+img_v3_max_images() {
+  case "$(ev3_field protocol)" in
+    venice-images-edit) printf '(.model_spec.constraints | .maxInputImages // (if .combineImages == false then 1 else 3 end))' ;;
+    openrouter-images)  printf '(.supported_parameters.input_references.max // 1)' ;;
+    *)                  printf '%s' "$(ev3_field max_images)" ;;
+  esac
+}
+
 img_v3_resolve() {
   local provider="$IMG_V3_PROVIDER"
-  local capability block
+  local count=$(( ${#IMG_V3_EXTRAS[@]} + 1 ))
+  local capability block limit selector='.'
 
   case "$IMG_V3_OP" in
     generate) capability=image; block=image.t2i ;;
@@ -108,8 +120,21 @@ img_v3_resolve() {
   ev3_load_block "$provider" "$block" || { img_v3_error "Provider '$provider' has no '$block' block."; return 1; }
   ev3_zdr_ok "$provider" || { img_v3_error "ZDR is enforced and '$provider' does not declare ZDR."; return 1; }
 
-  ev3_resolve_model "$provider" "$IMG_V3_MODEL" || return 1
+  # Several images: a model that takes that many, checked before any upload
+  if (( count > 1 )); then
+    limit=$(img_v3_max_images)
+    [[ -n $limit ]] || { img_v3_error "Provider '$provider' takes a single --image."; return 1; }
+    [[ $limit == '('* ]] && selector="$limit >= $count"
+  fi
+  ev3_resolve_model "$provider" "$IMG_V3_MODEL" "$selector" || return 1
   IMG_V3_MODEL="$EV3_MODEL"
+  if (( count > 1 )); then
+    if [[ $limit == '('* ]]; then
+      limit=$count   # Dry run: no catalogue to check
+      [[ -z $EV3_RECORD ]] || limit=$(jq -r "$(img_v3_max_images)" <<< "$EV3_RECORD") || return 1
+    fi
+    (( count <= limit )) || { img_v3_error "Model '$IMG_V3_MODEL' takes $limit image(s) at most, $count given."; return 1; }
+  fi
   ev3_apply_variant || return 1
 
   IMG_V3_PROTOCOL=$(ev3_field protocol)
@@ -118,6 +143,14 @@ img_v3_resolve() {
     return 1
   }
   IMG_V3_ENDPOINT=$(ev3_field endpoint)
+  # Object: one address for a single image, another one for several
+  if [[ $IMG_V3_ENDPOINT == '{'* ]]; then
+    if (( count > 1 )); then
+      IMG_V3_ENDPOINT=$(ev3_field endpoint.multi)
+    else
+      IMG_V3_ENDPOINT=$(ev3_field endpoint.single)
+    fi
+  fi
   [[ $IMG_V3_ENDPOINT == https://* ]] || { img_v3_error "No HTTPS endpoint for '$provider' $block."; return 1; }
 
   case "$IMG_V3_PROTOCOL" in
@@ -158,23 +191,47 @@ img_v3_probe() {
 # A recognizable header is not enough: the decoder must accept the file.
 img_v3_decodable() { ffmpeg -nostdin -v error -xerror -i "$1" -frames:v 1 -f null - >/dev/null 2>&1; }
 
+# img_v3_check_input <file> <info> — readable, decodable and not too large.
+img_v3_check_input() {
+  local file="$1"
+  local info="$2"
+  local limit
+
+  img_v3_probe "$file" > "$info" || { img_v3_error "Input is not a readable raster image: '$file'."; return 1; }
+  img_v3_decodable "$file" || { img_v3_error "Input image cannot be decoded: '$file'."; return 1; }
+  limit=$(ev3_field limits.max_upload)
+  limit="${limit:-$IMG_V3_MAX_UPLOAD}"
+  [[ $(wc -c < "$file" | tr -d ' ') -le $limit ]] || { img_v3_error "Input exceeds the ${limit}-byte upload limit: '$file'."; return 1; }
+}
+
 img_v3_prepare_input() {
   local file="$1"
   local info="$EV3_WORK/input-info"
-  local limit
 
-  img_v3_probe "$file" > "$info" || { img_v3_error 'Input is not a readable raster image.'; return 1; }
-  img_v3_decodable "$file" || { img_v3_error 'Input image cannot be decoded.'; return 1; }
-  limit=$(ev3_field limits.max_upload)
-  limit="${limit:-$IMG_V3_MAX_UPLOAD}"
-  [[ $(wc -c < "$file" | tr -d ' ') -le $limit ]] || { img_v3_error "Input exceeds the ${limit}-byte upload limit."; return 1; }
-
+  img_v3_check_input "$file" "$info" || return 1
   IMG_V3_INPUT_W=$(jq -r '.streams[0].width' "$info")
   IMG_V3_INPUT_H=$(jq -r '.streams[0].height' "$info")
   IMG_V3_MIME=$(file -b --mime-type "$file")
   cp -- "$file" "$EV3_WORK/input" || return 1
   printf 'data:%s;base64,' "$IMG_V3_MIME" > "$EV3_WORK/reference" || return 1
   b64e < "$EV3_WORK/input" | tr -d '\r\n' >> "$EV3_WORK/reference" || return 1
+}
+
+# The images after the first one: a copy each (multipart) and one JSON string
+# per line with its data URL.
+img_v3_prepare_extras() {
+  local file mime number=0
+
+  : > "$EV3_WORK/extras"
+  for file in "${IMG_V3_EXTRAS[@]}"; do
+    number=$((number + 1))
+    img_v3_check_input "$file" "$EV3_WORK/extra-info" || return 1
+    mime=$(file -b --mime-type "$file") || return 1
+    cp -- "$file" "$EV3_WORK/extra.$number" || return 1
+    IMG_V3_EXTRA_MIMES+=("$mime")
+    { printf 'data:%s;base64,' "$mime"; b64e < "$file" | tr -d '\r\n'; } > "$EV3_WORK/extra-url" || return 1
+    jq -Rs '.' < "$EV3_WORK/extra-url" >> "$EV3_WORK/extras" || return 1
+  done
 }
 
 img_v3_prepare_mask() {
@@ -310,7 +367,10 @@ img_v3_build_request() {
   local reference="$EV3_WORK/reference"
   local params
 
+  local extras="$EV3_WORK/extras"
+
   [[ -f $reference ]] || : > "$reference"
+  [[ -f $extras ]] || : > "$extras"
   params=$(jq -c '.params // {}' <<< "$EV3_BLOCK")
 
   case "$IMG_V3_PROTOCOL" in
@@ -377,11 +437,12 @@ img_v3_build_request() {
         --arg r "$IMG_V3_RATIO" \
         --arg t "$IMG_V3_RESOLUTION" \
         --rawfile i "$reference" \
+        --slurpfile extras "$extras" \
         --argjson params "$params" '
         {model: $m, prompt: $p}
         + (if $r != "" then {aspect_ratio: $r} else {} end)
         + (if $t != "" then {resolution: $t} else {} end)
-        + (if $i != "" then {input_references: [{type: "image_url", image_url: {url: $i}}]} else {} end)
+        + (if $i != "" then {input_references: ([$i] + $extras | map({type: "image_url", image_url: {url: .}}))} else {} end)
         + $params
       ' > "$request"
     ;;
@@ -405,9 +466,11 @@ img_v3_build_request() {
         --arg m "$IMG_V3_MODEL" \
         --rawfile p "$prompt" \
         --rawfile i "$reference" \
+        --slurpfile extras "$extras" \
         --arg r "$IMG_V3_RATIO" \
         --argjson params "$params" '
-        {model: $m, prompt: $p, image: ($i | sub("^data:[^;]+;base64,"; ""))}
+        (if $extras == [] then {model: $m, prompt: $p, image: ($i | sub("^data:[^;]+;base64,"; ""))}
+         else {modelId: $m, prompt: $p, images: ([$i] + $extras)} end)
         + (if $r != "" then {aspect_ratio: $r} else {} end)
         + $params
       ' > "$request"
@@ -425,17 +488,21 @@ img_v3_build_request() {
 
 img_v3_send() {
   local response="$EV3_WORK/response"
-  local field key value
+  local field key value number
   local -a args ; args=()
 
   ev3_header_args args
   if [[ $IMG_V3_PROTOCOL == openai-images-edit ]]; then
     field=$(ev3_field image_field)
+    [[ ${#IMG_V3_EXTRAS[@]} -eq 0 ]] || field='image[]'
     args+=(
       -F "prompt=<$EV3_WORK/prompt"
       --form-string "model=$IMG_V3_MODEL"
       -F "${field:-image}=@$EV3_WORK/input;type=$IMG_V3_MIME;filename=input"
     )
+    for (( number = 1; number <= ${#IMG_V3_EXTRAS[@]}; number++ )); do
+      args+=(-F "$field=@$EV3_WORK/extra.$number;type=${IMG_V3_EXTRA_MIMES[number - 1]};filename=extra$number")
+    done
     [[ ! -f $EV3_WORK/mask ]] || args+=(-F "mask=@$EV3_WORK/mask;type=image/png;filename=mask.png")
     [[ -z $IMG_V3_SIZE ]] || args+=(--form-string "size=$IMG_V3_SIZE")
     [[ -z $IMG_V3_FORMAT ]] || args+=(--form-string "output_format=$IMG_V3_FORMAT")
@@ -531,6 +598,7 @@ img_v3_run() (
   local IMG_V3_SIZE='' IMG_V3_RATIO='' IMG_V3_FORMAT='' IMG_V3_RESOLUTION='' IMG_V3_PROMPT=''
   local IMG_V3_INPUT_W='' IMG_V3_INPUT_H='' IMG_V3_MIME='' IMG_V3_DEST=''
   local EV3_WORK='' EV3_DRY_RUN=false
+  local -a IMG_V3_EXTRAS IMG_V3_EXTRA_MIMES ; IMG_V3_EXTRAS=() ; IMG_V3_EXTRA_MIMES=()
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -539,7 +607,7 @@ img_v3_run() (
         [[ $# -ge 2 && -n $2 ]] || { img_v3_error "Missing value for $1."; return 1; }
         case "$1" in
           --prompt)   prompt="$2" ;;
-          --image)    input="$2" ;;
+          --image)    if [[ -z $input ]]; then input="$2"; else IMG_V3_EXTRAS+=("$2"); fi ;;
           --mask)     mask="$2" ;;
           --provider) IMG_V3_PROVIDER="$2" ;;
           --model)    IMG_V3_MODEL="$2" ;;
@@ -588,6 +656,7 @@ img_v3_run() (
 
   if [[ $IMG_V3_OP == edit ]]; then
     img_v3_prepare_input "$input" || return 1
+    img_v3_prepare_extras || return 1
     img_v3_prepare_mask "$mask" || return 1
   fi
 

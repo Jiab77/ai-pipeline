@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.1
+# Version: 0.1.2
 #
 # Contract: LIB_DEPS
 #
@@ -87,6 +87,7 @@ media_to_b64() {
 #   model     -> providers.v3.json (.${P}.vision.model, fallback .${P}.default.model)
 #   key       -> keyring (has_provider_key + decrypt_provider_key)
 # E2BIG: base64 media travels via temp file + --rawfile, NEVER via --arg/argv.
+# Several images: the ones after the model, all sent in the same message.
 # Output: TEXT description only — media bytes never reach the tool result.
 # ------------------------------------------------------------------------------
 analyze_media() {
@@ -95,19 +96,25 @@ analyze_media() {
   local provider="${3:-}" vision_model="${4:-}"    # Optional overrides (tool arguments)
 
   [[ -n $media_file && $media_file != "null" ]] || { log_error "No media file provided."; return 1; }
-  [[ -r $media_file ]] || { log_error "File not found or unreadable: ${media_file}"; return 1; }
 
-  # --- MIME detection (real content, not extension) ---
-  local mime kind
-  mime=$(file -b --mime-type "$media_file")
-  case $mime in
-    image/png|image/jpeg|image/webp|image/gif)       kind="image" ;;
-    video/mp4|video/webm|video/quicktime|video/mpeg) kind="video" ;;
-    *)
-      log_error "Unsupported media type '${mime}' (images: png/jpeg/webp/gif — videos: mp4/webm/mov/mpeg)."
-      return 1
-    ;;
-  esac
+  local -a files ; files=("$media_file" "${@:5}")
+  local file mime kind="" file_kind bytes=0
+  for file in "${files[@]}"; do
+    [[ -r $file ]] || { log_error "File not found or unreadable: ${file}"; return 1; }
+
+    # --- MIME detection (real content, not extension) ---
+    mime=$(file -b --mime-type "$file")
+    case $mime in
+      image/png|image/jpeg|image/webp|image/gif)       file_kind="image" ;;
+      video/mp4|video/webm|video/quicktime|video/mpeg) file_kind="video" ;;
+      *)
+        log_error "Unsupported media type '${mime}' (images: png/jpeg/webp/gif — videos: mp4/webm/mov/mpeg)."
+        return 1
+      ;;
+    esac
+    [[ ${kind:=$file_kind} == "$file_kind" ]] || { log_error "Images and videos cannot be read together: ${file}"; return 1; }
+    bytes=$(( bytes + $(wc -c < "$file") ))
+  done
 
   # --- Provider: the requested one, or the active one from state.json (disk) ---
   if [[ -z $provider || $provider == "null" ]]; then
@@ -133,16 +140,14 @@ analyze_media() {
   local media_url ; media_url=$(jq -rc --arg p "$provider" '.[$p].url // empty' "$PROVIDERS_CONFIG" 2>/dev/null)
   [[ -z $media_url ]] && { log_error "No API URL found for provider '${provider}'."; return 1; }
 
-  # --- Encode media to base64 (temp file, E2BIG-safe) ---
-  media_to_b64 "$media_file"
-
-  # --- Build payload (media travels via --rawfile) ---
+  # --- Build payload (each media travels via a temp file and --rawfile, E2BIG-safe) ---
   local default_prompt final_prompt url_field
   if [[ $kind == "video" ]]; then
     default_prompt="Describe this video: motion, events, objects, timeline."
     url_field="video_url"
   else
     default_prompt="Describe this image in detail."
+    (( ${#files[@]} > 1 )) && default_prompt="Describe each of these images in detail, then compare them."
     url_field="image_url"
   fi
   final_prompt="$user_prompt"
@@ -152,22 +157,24 @@ analyze_media() {
   payload=$(jq -rc -n \
     --arg model "$vision_model" \
     --arg prompt "$final_prompt" \
-    --arg mime "$mime" \
-    --arg url_field "$url_field" \
-    --rawfile b64 "$TEMP_BASE64_OUTPUT" \
     '{
       model: $model,
       stream: false,
       messages: [{
         role: "user",
-        content: [
-          {type: "text", text: $prompt},
-          {type: $url_field, ($url_field): {url: ("data:" + $mime + ";base64," + $b64)}}
-        ]
+        content: [{type: "text", text: $prompt}]
       }]
     }')
 
-  rm -f "$TEMP_BASE64_OUTPUT"
+  for file in "${files[@]}"; do
+    media_to_b64 "$file"
+    payload=$(jq -rc \
+      --arg mime "$(file -b --mime-type "$file")" \
+      --arg url_field "$url_field" \
+      --rawfile b64 "$TEMP_BASE64_OUTPUT" \
+      '.messages[0].content += [{type: $url_field, ($url_field): {url: ("data:" + $mime + ";base64," + $b64)}}]' <<<"$payload")
+    rm -f "$TEMP_BASE64_OUTPUT"
+  done
 
   # --- One-shot API call ---
   # api_call dispatches on $PROVIDER and authenticates via $PROVIDER_API_KEY:
@@ -201,7 +208,8 @@ analyze_media() {
     # Providers put the reason in different places: .error.message, .error, .detail or .message
     local api_error ; api_error=$(jq -rc '(if type=="array" then .[0] else . end) | .error.message? // (.error | strings) // .detail // (.message | strings) // .error // empty' <<<"$raw_res" 2>/dev/null)
     local operation="i2t" lighter="smaller" ; [[ $kind == "video" ]] && { operation="v2t" ; lighter="shorter or smaller" ; }
-    local size ; size=$(wc -c < "$media_file") ; size="$(( (size + 1023) / 1024 )) KB"
+    local size ; size="$(( (bytes + 1023) / 1024 )) KB"
+    (( ${#files[@]} > 1 )) && size="${#files[@]} files, ${size}"
     if [[ -n $api_error ]]; then
       log_error "'${vision_model}' on '${provider}' refused this ${kind} (${size}): ${api_error%.}. Try a ${lighter} ${kind}, or another 'model' (get_models with operation '${operation}' lists them)."
     elif [[ -z $raw_res ]]; then

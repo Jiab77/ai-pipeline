@@ -238,7 +238,7 @@ ${CLR_B_CYAN}✨ Available Commands ✨${ANSI_RESET}
   ${CLR_B_GREEN}/commit${ANSI_RESET}                        • Consolidate active context to permanent disk
   ${CLR_B_GREEN}/heartbeat [count]${ANSI_RESET}             • Define after N messages to trigger the memory consolidation process
   ${CLR_B_GREEN}/draw [prompt] [options]${ANSI_RESET}       • Generate images (--ratio, --size, --model, --provider)
-  ${CLR_B_GREEN}/imagine [prompt] [options]${ANSI_RESET}    • Generate videos (--ratio, --resolution, --image, --video, --model, --provider, --duration, --fps, --frames)
+  ${CLR_B_GREEN}/imagine [prompt] [options]${ANSI_RESET}    • Generate videos (--ratio, --resolution, --image, --video, --reference, --model, --provider, --duration, --fps, --frames)
   ${CLR_B_GREEN}/keys${ANSI_RESET}                          • Manage your encrypted cloud provider API keys
   ${CLR_B_GREEN}/migrate [--apply]${ANSI_RESET}             • Migrate master key file to new format
   ${CLR_B_GREEN}/replay${ANSI_RESET}                        • Resend the last message

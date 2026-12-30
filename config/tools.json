@@ -350,6 +350,11 @@
             "type": "string",
             "description": "Path to the image to analyze (e.g. 'data/images/xxx.png'). Use the narrowest possible pattern — never a broad listing."
           },
+          "references": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional paths of more images to look at together with 'path', to compare them for instance. Only the ones the task needs."
+          },
           "prompt": {
             "type": "string",
             "description": "What to look for in the image (description, text extraction, comparison, layout, colors). Leave empty for a general description."
@@ -424,6 +429,11 @@
           "image": {
             "type": "string",
             "description": "Path to the input image to edit (e.g. 'data/images/xxx.png')."
+          },
+          "references": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional paths of more images to use in the edit: an object, a character or a style to bring into 'image'. Venice, OpenAI, OpenRouter and Vercel only; how many depends on the model (often 3 to 16)."
           },
           "prompt": {
             "type": "string",
@@ -502,6 +512,11 @@
             "type": "string",
             "description": "Optional path or URL to a source image for image-to-video (e.g. 'data/images/xxx.png'). Providing it switches to i2v mode: the image is animated, the prompt describes the movement."
           },
+          "references": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional paths or URLs of images, videos (MP4, MOV) or audio files (MP3, WAV) the new video takes its inspiration from: characters, objects, a style, a movement, a voice. Venice only, and 'model' is required: one whose name ends with 'reference-to-video'. The prompt can cite them in order: '@Image1', '@Video1' ('<Image 1>', '<Video 1>' for Seedance)."
+          },
           "ratio": {
             "type": "string",
             "description": "Aspect ratio of the video. The engine validates against the model's supported ratios (not supported by Z.AI — it uses 'resolution' WxH instead).",
@@ -555,6 +570,11 @@
           "image": {
             "type": "string",
             "description": "Optional path or URL to an image: the character or the reference to use in the video (e.g. 'data/images/xxx.png'). Only some models take it: 'model' is then required."
+          },
+          "references": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional paths or URLs of more images, videos or audio files to use in the edit, for the models that take them: 'model' is then required. The prompt can cite them in order."
           },
           "model": {
             "type": "string",

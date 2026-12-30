@@ -11,7 +11,7 @@
 #
 # Author: Jiab77
 # Collaborator: Claude
-# Version: 0.3.1
+# Version: 0.3.2
 #
 # Contract:
 #   generate_video — prompt (+ image or video) -> MP4 ("Video created: <path>")
@@ -70,6 +70,9 @@ Usage: video.v3.sh [prompt] [options]
   --image FILE|URL    Image-to-video; without image or video: text-to-video
   --video FILE|URL    Video-to-video: edit, extend, upscale or restore it (MP4, MOV, WebM);
                       with --image too (character, reference): --model is required
+  --reference FILE|URL
+                      Image, video or audio the model takes as inspiration, can be
+                      repeated; --model is required
   --provider NAME     Video provider
   --model NAME        Model; it must belong to that direction
   --duration N[s]     Duration in seconds (5 and 5s both accepted); with --video,
@@ -109,7 +112,7 @@ video_v3_mode() {
 # video_v3_takes <option> — options each protocol can actually send.
 video_v3_takes() {
   case "$VIDEO_V3_PROTOCOL:$1" in
-    venice-queue:duration|venice-queue:resolution|venice-queue:ratio) return 0 ;;
+    venice-queue:duration|venice-queue:resolution|venice-queue:ratio|venice-queue:reference) return 0 ;;
     zai-async:duration|zai-async:resolution|zai-async:fps) return 0 ;;
     openrouter-videos:duration|openrouter-videos:resolution|openrouter-videos:ratio) return 0 ;;
     vercel-video:duration|vercel-video:resolution|vercel-video:ratio) return 0 ;;
@@ -210,12 +213,13 @@ video_v3_check_list() {
 video_v3_options() {
   local option value limit reason
 
-  for option in resolution ratio fps frames; do
+  for option in resolution ratio fps frames reference; do
     case "$option" in
       resolution) value="$VIDEO_V3_RESOLUTION" ;;
       ratio)      value="$VIDEO_V3_RATIO" ;;
       fps)        value="$VIDEO_V3_FPS" ;;
       frames)     value="$VIDEO_V3_FRAMES" ;;
+      reference)  value="${VIDEO_V3_REFERENCES[*]}" ;;
     esac
     [[ -z $value ]] || video_v3_takes "$option" || {
       video_v3_error "Protocol '$VIDEO_V3_PROTOCOL' takes no --$option."
@@ -321,7 +325,7 @@ video_v3_fal_mapping() {
 
 # ── Request ─────────────────────────────────────────────────────────────────
 
-# video_v3_prepare_source <image|video> <file or URL> <output> — a local source
+# video_v3_prepare_source <image|video|audio> <file or URL> <output> — a local source
 # is read into a private file (data URL); an https one is passed by reference,
 # never downloaded.
 video_v3_prepare_source() {
@@ -332,7 +336,10 @@ video_v3_prepare_source() {
 
   : > "$output"
   [[ -n $source ]] || return 0
-  [[ $kind != video ]] || formats='MP4, MOV or WebM'
+  case "$kind" in
+    video) formats='MP4, MOV or WebM' ;;
+    audio) formats='MP3 or WAV' ;;
+  esac
   if [[ $source == https://* ]]; then
     printf '%s' "$source" > "$output"
     return
@@ -355,6 +362,7 @@ video_v3_prepare_source() {
       esac
     ;;
     video:video/mp4|video:video/quicktime|video:video/webm) ;;
+    audio:audio/mpeg|audio:audio/wav|audio:audio/x-wav) ;;
     *) video_v3_error "Input $kind must be $formats."; return 1 ;;
   esac
   limit=$(ev3_field limits.max_upload)
@@ -364,6 +372,37 @@ video_v3_prepare_source() {
   fi
   printf 'data:%s;base64,' "$mime" > "$output" || return 1
   b64e < "$source" | tr -d '\r\n' >> "$output"
+}
+
+# References: one {field, source} line each; the kind of the file gives the field.
+video_v3_prepare_references() {
+  local reference kind path
+
+  : > "$EV3_WORK/references"
+  for reference in "${VIDEO_V3_REFERENCES[@]}"; do
+    if [[ $reference == https://* ]]; then
+      # Never downloaded: only the extension tells the kind
+      path="${reference%%[?#]*}"
+      case "$path" in
+        *.[pP][nN][gG]|*.[jJ][pP][gG]|*.[jJ][pP][eE][gG]|*.[wW][eE][bB][pP]) kind=image ;;
+        *.[mM][pP]4|*.[mM][oO][vV]|*.[wW][eE][bB][mM]) kind=video ;;
+        *.[mM][pP]3|*.[wW][aA][vV]) kind=audio ;;
+        *) video_v3_error "Cannot tell the kind of the reference '$reference': its address has no image, video or audio extension."; return 1 ;;
+      esac
+    else
+      [[ -f $reference && -r $reference ]] || { video_v3_error "Reference not found or not readable: '$reference'."; return 1; }
+      kind=$(file -b --mime-type "$reference") || return 1
+      kind="${kind%%/*}"
+      case "$kind" in
+        image|video|audio) ;;
+        *) video_v3_error "A reference must be an image, a video or an audio file: '$reference'."; return 1 ;;
+      esac
+    fi
+    video_v3_prepare_source "$kind" "$reference" "$EV3_WORK/reference.one" || return 1
+    jq -nc --arg field "reference_${kind}_urls" --rawfile source "$EV3_WORK/reference.one" \
+      '{field: $field, source: $source}' >> "$EV3_WORK/references" || return 1
+    rm -f "$EV3_WORK/reference.one"
+  done
 }
 
 video_v3_build_request() {
@@ -385,6 +424,7 @@ video_v3_build_request() {
         --arg a "$VIDEO_V3_RATIO" \
         --argjson c "$constraints" \
         --rawfile v "$EV3_WORK/video" \
+        --slurpfile refs "$EV3_WORK/references" \
         --rawfile i "$reference" '
         {model: $m}
         + (if $p != "" then {prompt: $p} else {} end)
@@ -398,6 +438,7 @@ video_v3_build_request() {
         + (if $i == "" then {}
            elif $v != "" and ($c | keys | any(startswith("reference_image"))) then {reference_image_urls: [$i]}
            else {image_url: $i} end)
+        | reduce $refs[] as $ref (.; .[$ref.field] += [$ref.source])
       ' > "$request"
     ;;
     zai-async)
@@ -777,18 +818,20 @@ generate_video() (
   local VIDEO_V3_RESULT_URL='' VIDEO_V3_OPERATION_JSON=''
   local VIDEO_V3_PROMPT='' VIDEO_V3_IMAGE='' VIDEO_V3_VIDEO='' VIDEO_V3_DURATION='' VIDEO_V3_DURATION_SET=false
   local VIDEO_V3_RESOLUTION='' VIDEO_V3_RATIO='' VIDEO_V3_FPS='' VIDEO_V3_FRAMES=''
+  local -a VIDEO_V3_REFERENCES ; VIDEO_V3_REFERENCES=()
   local EV3_WORK='' EV3_DRY_RUN=false
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --help|-h) video_v3_help; return 0 ;;
-      --prompt|--image|--video|--model|--provider|--duration|--resolution|--ratio|--fps|--frames|--resume)
+      --prompt|--image|--video|--reference|--model|--provider|--duration|--resolution|--ratio|--fps|--frames|--resume)
         [[ $# -ge 2 && -n $2 ]] || { video_v3_error "Missing value for $1."; return 1; }
         [[ $1 == --resume ]] || generation_args=true
         case "$1" in
           --prompt)     prompt="$2" ;;
           --image)      image="$2" ;;
           --video)      video="$2" ;;
+          --reference)  VIDEO_V3_REFERENCES+=("$2") ;;
           --model)      VIDEO_V3_MODEL="$2" ;;
           --provider)   VIDEO_V3_PROVIDER="$2" ;;
           --duration)   VIDEO_V3_DURATION="$2"; VIDEO_V3_DURATION_SET=true ;;
@@ -825,13 +868,17 @@ generate_video() (
     video_v3_error '--image and --video together need --model: only some models take both.'
     return 1
   }
+  [[ ${#VIDEO_V3_REFERENCES[@]} -eq 0 || -n $VIDEO_V3_MODEL ]] || {
+    video_v3_error '--reference needs --model: only some models take references.'
+    return 1
+  }
   VIDEO_V3_PROMPT="${prompt:-$VIDEO_V3_DEFAULT_PROMPT}"
   VIDEO_V3_IMAGE="$image"
   VIDEO_V3_VIDEO="$video"
   if [[ -n $video ]]; then
     VIDEO_V3_OPERATION=v2v
     VIDEO_V3_PROMPT="$prompt"   # No default: upscaling refuses a prompt, and an edit must be asked for
-  elif [[ -n $image ]]; then
+  elif [[ -n $image || ${#VIDEO_V3_REFERENCES[@]} -gt 0 ]]; then
     VIDEO_V3_OPERATION=i2v
   else
     VIDEO_V3_OPERATION=t2v
@@ -854,7 +901,7 @@ generate_video() (
   if [[ $EV3_DRY_RUN == true ]]; then
     trap 'rm -rf "$EV3_WORK"' EXIT
   else
-    trap 'rm -f "$EV3_WORK/reference" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json" "$EV3_WORK/catalogue.raw" "$EV3_WORK/catalogue.json"; [[ -e "$EV3_WORK/job.json" ]] || rm -rf "$EV3_WORK"' EXIT
+    trap 'rm -f "$EV3_WORK/reference" "$EV3_WORK/reference.one" "$EV3_WORK/references" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json" "$EV3_WORK/catalogue.raw" "$EV3_WORK/catalogue.json"; [[ -e "$EV3_WORK/job.json" ]] || rm -rf "$EV3_WORK"' EXIT
   fi
 
   video_v3_resolve_provider || return 1
@@ -866,12 +913,13 @@ generate_video() (
   printf '%s' "$VIDEO_V3_PROMPT" > "$EV3_WORK/prompt" || return 1
   video_v3_prepare_source image "$VIDEO_V3_IMAGE" "$EV3_WORK/reference" || return 1
   video_v3_prepare_source video "$VIDEO_V3_VIDEO" "$EV3_WORK/video" || return 1
+  video_v3_prepare_references || return 1
   video_v3_build_request || return 1
   video_v3_submit
   rc=$?
   [[ $rc -ne $EV3_DRY_STOP ]] || return 0
   [[ $rc -eq 0 ]] || return 1
-  rm -f "$EV3_WORK/reference" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json"
+  rm -f "$EV3_WORK/reference" "$EV3_WORK/reference.one" "$EV3_WORK/references" "$EV3_WORK/video" "$EV3_WORK/prompt" "$EV3_WORK/request.json"
   video_v3_poll
 )
 

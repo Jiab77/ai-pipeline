@@ -242,7 +242,7 @@ test_matrix() {
     local in_extra=false
     for token in $rest; do
       if [[ $token == -- ]]; then in_extra=true; continue; fi
-      if [[ $in_extra == true ]]; then extra+=("$token"); else envs+=("$token"); fi
+      if [[ $in_extra == true ]]; then extra+=("${token/EV3T_FX/$EV3T_FX}"); else envs+=("$token"); fi
     done
     matrix_args "$cap" || { fail "$provider $cap: unknown capability"; continue; }
     # A later --image replaces the default one (vercel accepts HTTPS only).

@@ -674,6 +674,7 @@
           "gpt-image-2.5-sunburst"
         ],
         "image_field": "image[]",
+        "max_images": 16,
         "mask": true,
         "options": [
           "size",
@@ -1041,7 +1042,10 @@
       },
       "i2i": {
         "protocol": "venice-images-edit",
-        "endpoint": "https://api.venice.ai/api/v1/image/edit",
+        "endpoint": {
+          "single": "https://api.venice.ai/api/v1/image/edit",
+          "multi": "https://api.venice.ai/api/v1/image/multi-edit"
+        },
         "catalogue": {
           "query": "?type=inpaint",
           "filters": [
@@ -1245,6 +1249,7 @@
           ]
         },
         "image_field": "image",
+        "max_images": 16,
         "options": [
           "size",
           "format"
@@ -1552,7 +1557,7 @@
     "name": "X.AI (Grok API)",
     "status": "experimental",
     "auth": true,
-    "tor": true,
+    "tor": false,
     "protocol": "openai-responses",
     "api": "https://docs.x.ai/developers/rest-api-reference/inference",
     "url": "https://api.x.ai/v1/responses",

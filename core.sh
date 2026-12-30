@@ -285,7 +285,6 @@ cleanup_the_mess() {
         "$TEMP_PAYLOAD_SYSTEM" \
         "$TEMP_PAYLOAD_USER" \
         "$TEMP_STATE_FILE" \
-        "$VENICE_BALANCE_FILE" \
         "$INFOMANIAK_PID_FILE" \
         "$TOR_LOG" \
         "$TOOLS_OUTPUT" \
@@ -604,7 +603,6 @@ set_temp_files() {
   TEMP_PAYLOAD_SYSTEM="${TMPDIR}/payload_system.txt"
   TEMP_PAYLOAD_USER="${TMPDIR}/payload_user.txt"
   TEMP_STATE_FILE="${CONFIG_DIR}/temp_state.json"
-  VENICE_BALANCE_FILE="${TMPDIR}/venice-balance.txt"
   INFOMANIAK_PID_FILE="${TMPDIR}/infomaniak.pid"
 }
 
@@ -1179,7 +1177,10 @@ get_credit_balance() {
               -H "Authorization: Bearer ${provider_key}" | jq -rc .data.available_balance 2>/dev/null
       ;;
       venice)
-        [[ -r "$VENICE_BALANCE_FILE" ]] && cut -d' ' -f2 <"$VENICE_BALANCE_FILE"
+        # Purchased credits + the ones of the subscription, both in USD
+        curl_wrapper "${curl_opts[@]}" "https://api.venice.ai/api/v1/api_keys/rate_limits" \
+              -H "Content-Type: application/json" \
+              -H "Authorization: Bearer ${provider_key}" | jq -rc '.data.balances | select(.) | (.USD // 0) + (.BUNDLED_CREDITS // 0) | . * 100 | round / 100' 2>/dev/null
       ;;
     esac
   fi
@@ -1457,9 +1458,6 @@ run_inference_loop() {
 
     # Retrieve global cost object (useful for venice provider)
     raw_cost=$(jq -rc '.cost.usd // .cost' <<<"$raw_res" 2>/dev/null)
-
-    # Retrieve account balance
-    balance=$(get_credit_balance)
 
     # Avoid leaking the 'AUTH_TAG' on display side
     [[ -n $content && ! $content == "null" ]] && content=$(strip_tag_from_display "$content")
@@ -1747,6 +1745,7 @@ run_inference_loop() {
           [[ -n $cost && $PROVIDER == "liquid" ]] && cost="$cost USD"   # Minor fix for 'liquid' provider
           [[ -z $cost && -n $raw_cost && ! $raw_cost == "null" ]] && cost="$raw_cost USD"
           [[ -n $cost && ! "$cost" == "null" ]] && echo -e "${CLR_B_CYAN}Cost:${ANSI_RESET} ${CLR_B_GREEN}${cost}${ANSI_RESET}"
+          balance=$(get_credit_balance)
           if [[ -n $balance && ! "$balance" == "null" ]]; then
             case $PROVIDER in
               openrouter*) echo -e "${CLR_B_CYAN}Total Usage:${ANSI_RESET} ${CLR_B_GREEN}${balance}${ANSI_RESET}" ;;

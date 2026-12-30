@@ -1,12 +1,18 @@
 # provider  capability  expected-rc  [ENV=VALUE ...]  [-- extra engine args]
+# EV3T_FX in an extra argument is the folder of the test files.
 # Capabilities: tts stt t2i i2i t2v i2v v2v. Runs offline (fakecurl), needs keys/.
 venice       tts  0
 venice       stt  0
 venice       t2i  0
 venice       i2i  0
+venice       i2i  0  -- --image EV3T_FX/img.png
+venice       i2i  1  -- --image EV3T_FX/img.png --image EV3T_FX/img.png --image EV3T_FX/img.png
 venice       t2v  0
 venice       i2v  0
 venice       v2v  0
+venice       t2v  0  -- --model test-model --reference https://example.org/a.png --reference https://example.org/b.mp4?x=1 --reference https://example.org/c.mp3
+venice       t2v  1  -- --reference https://example.org/a.png
+venice       t2v  1  -- --model test-model --reference https://example.org/unknown
 zai          stt  0
 zai          t2i  0
 zai          t2v  0
@@ -19,17 +25,20 @@ openai       tts  0
 openai       stt  0
 openai       t2i  0
 openai       i2i  0
+openai       i2i  0  -- --image EV3T_FX/img.png
 openai       t2i  0  -- --model gpt-6-astra
 openrouter   tts  0
 openrouter   stt  0
 openrouter   t2i  0
 openrouter   i2i  0
+openrouter   i2i  0  -- --image EV3T_FX/img.png
 openrouter   t2v  0
 openrouter   i2v  0
 vercel       tts  0
 vercel       stt  0
 vercel       t2i  0  EV3T_MODEL=openai/gpt-image-2 EV3T_TYPE=image
 vercel       i2i  0  EV3T_MODEL=openai/gpt-image-2 EV3T_TYPE=image
+vercel       i2i  0  EV3T_MODEL=openai/gpt-image-2 EV3T_TYPE=image -- --image EV3T_FX/img.png
 vercel       t2v  0  EV3T_MODEL=google/veo-test EV3T_TYPE=video
 vercel       i2v  0  EV3T_MODEL=google/veo-test EV3T_TYPE=video -- --image https://example.org/source.png
 huggingface  stt  0  EV3T_ARRAY=1 EV3T_MODEL=acme/test-model
@@ -46,6 +55,7 @@ xai          tts  0  -- --dry-run
 xai          stt  0  -- --dry-run
 xai          t2i  0  -- --dry-run
 xai          i2i  0  -- --dry-run
+xai          i2i  1  -- --dry-run --image EV3T_FX/img.png
 xai          t2v  0  -- --dry-run
 xai          i2v  0  -- --dry-run
 mistral      tts  0  -- --dry-run

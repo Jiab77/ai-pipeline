@@ -910,7 +910,7 @@ create_image() {
 #     create_image (same output folder).
 edit_image() {
   local prompt_val image_val mask_val model_val provider_val size_val format_val
-  local gen_dir gen_count
+  local gen_dir gen_count reference
   local -a img_args
 
   if [[ -n $FUNC_ARGS ]]; then
@@ -940,6 +940,9 @@ edit_image() {
   fi
 
   img_args=(--prompt "$prompt_val" --image "$image_val")
+  while IFS= read -r -d '' reference; do
+    img_args+=(--image "$reference")
+  done < <(jq -j '(.references // []) | (if type == "array" then .[] else . end) | select(. != "") | ., "\u0000"' <<< "$FUNC_ARGS")
   [[ -n $mask_val && $mask_val != "null" ]] && img_args+=(--mask "$mask_val")
   [[ -n $model_val && $model_val != "null" ]] && img_args+=(--model "$model_val")
   [[ -n $provider_val && $provider_val != "null" ]] && img_args+=(--provider "$provider_val")
@@ -961,7 +964,7 @@ edit_image() {
 #     the autonomous path is capped. Counts finished media files only
 create_video() {
   local prompt_val image_val model_val provider_val duration_val resolution_val ratio_val fps_val frames_val
-  local gen_dir gen_count
+  local gen_dir gen_count reference
   local -a vid_args
 
   if [[ -n $FUNC_ARGS ]]; then
@@ -1003,6 +1006,10 @@ create_video() {
   [[ -n $fps_val && $fps_val != "null" ]] && vid_args+=(--fps "$fps_val")
   [[ -n $frames_val && $frames_val != "null" ]] && vid_args+=(--frames "$frames_val")
 
+  while IFS= read -r -d '' reference; do
+    vid_args+=(--reference "$reference")
+  done < <(jq -j '(.references // []) | (if type == "array" then .[] else . end) | select(. != "") | ., "\u0000"' <<< "$FUNC_ARGS")
+
   generate_video "${vid_args[@]}"
 }
 
@@ -1011,7 +1018,7 @@ create_video() {
 #     Same engine, same provider resolution and same anti-loop guard as create_video.
 edit_video() {
   local prompt_val video_val image_val model_val provider_val duration_val resolution_val ratio_val
-  local gen_dir gen_count
+  local gen_dir gen_count reference
   local -a vid_args
 
   if [[ -n $FUNC_ARGS ]]; then
@@ -1050,6 +1057,10 @@ edit_video() {
   [[ -n $resolution_val && $resolution_val != "null" ]] && vid_args+=(--resolution "$resolution_val")
   [[ -n $ratio_val && $ratio_val != "null" ]] && vid_args+=(--ratio "$ratio_val")
 
+  while IFS= read -r -d '' reference; do
+    vid_args+=(--reference "$reference")
+  done < <(jq -j '(.references // []) | (if type == "array" then .[] else . end) | select(. != "") | ., "\u0000"' <<< "$FUNC_ARGS")
+
   generate_video "${vid_args[@]}"
 }
 
@@ -1061,7 +1072,8 @@ edit_video() {
 #     OPSEC §6: only a named path, never a broad listing (every read is
 #     ingested and transmitted to the provider).
 read_image() {
-  local path_val prompt_val provider_val model_val
+  local path_val prompt_val provider_val model_val reference
+  local -a references ; references=()
 
   {
     IFS= read -r -d '' path_val
@@ -1078,7 +1090,11 @@ read_image() {
   # core.sh is definitions-only when sourced — no init side effects.
   load_core
 
-  analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val"
+  while IFS= read -r -d '' reference; do
+    references+=("$reference")
+  done < <(jq -j '(.references // []) | (if type == "array" then .[] else . end) | select(. != "") | ., "\u0000"' <<< "$FUNC_ARGS")
+
+  analyze_media "$path_val" "$prompt_val" "$provider_val" "$model_val" "${references[@]}"
 }
 
 # 17. Analyze a video file with a vision model (deliberate media analysis — video-to-text)

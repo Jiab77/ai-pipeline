@@ -504,7 +504,6 @@ api_call_type_completions() {
 
       # Send custom payload
       curl_wrapper "${curl_opts[@]}" "${url}" \
-            -w "%output{$VENICE_BALANCE_FILE}balance: %header{x-venice-balance-usd}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${PROVIDER_API_KEY}" \
             -d @- <<< "$payload" | jq -rc . || error "JSON Parsing error."

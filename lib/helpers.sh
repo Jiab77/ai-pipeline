@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.1.0
+# Version: 1.1.1
 #
 # Contract: LIB_DEPS
 #
@@ -287,10 +287,10 @@ filter_provider_models() {
           .model_spec.constraints.model_type == "image-to-video"
         ))
         | .data |= map(
-            if (.id | test("^(seedance-2-[05](-fast|-mini)?-reference-to-video|wan-3-0-(prime-pro-|prime-|pro-)?reference-to-video|minimax-h3(-max)?-reference-to-video|kling-v4(-flash)?-reference-to-video)"))
+            if (.id | test("^(flux-3-1(-fast)?|happywan(-prime)?|kling-v4(-flash)?|magi-2|minimax-h3(-chili|-hyper|-max)?|pixverse-v7|seedance-2-[056](-fast|-flash|-mini)?|wan-2-7|wan-3-0(-prime-pro|-prime|-pro)?)-reference-to-video"))
             then .model_spec.constraints.reference_video = true
             else . end
-            | if (.id | test("^seedance-2-[05](-fast)?-reference-to-video"))
+            | if (.id | test("^seedance-2-[05](-fast|-flash)?-reference-to-video"))
               then .model_spec.constraints.video_edit = true
               else . end
           )'

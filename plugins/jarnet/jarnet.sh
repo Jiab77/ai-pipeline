@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborator: Jarvis
-# Version: 1.3.3
+# Version: 1.3.3+fix
 #
 # Contract: jarnet.md 1.3; wire envelope v:1
 # Conformance oracle: tests/jarnet-selftest.sh
@@ -778,12 +778,17 @@ jarn_serve() {
       fi
     done
 
-    if (( clen > MAX_BODY )); then
+    # Digits only: Bash runs the commands hidden in a "number" that comes from the network
+    [[ $clen =~ ^[0-9]+$ ]] \
+      || { jarn_refuse "invalid_envelope" "$rx" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "content_length"; return 0; }
+    # Longer than any accepted size: too large, without calculating
+    if (( ${#clen} > 10 || 10#$clen > MAX_BODY )); then
       jarn_refuse "payload_too_large" "$rx" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "body"
       return 0
     fi
 
     # Read the body
+    clen=$((10#$clen))
     if (( clen > 0 )); then
       body=$(dd bs=1 count="$clen" 2>/dev/null)
     fi

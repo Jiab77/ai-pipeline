@@ -28,6 +28,7 @@ echo -e "\n[+] Removing useless files...\n"
 rm -fv build/config/providers.biollm.json
 rm -fv build/config/providers.old.json
 rm -fv build/config/state.json
+rm -fv build/config/*.conf
 rm -fv build/skills/trading.md
 rm -rf build/plugins/trading
 

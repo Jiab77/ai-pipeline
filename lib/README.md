@@ -102,7 +102,7 @@ Pipeline core libs (selection of the most relevant entry points — read the mod
 
 | Library | Key functions |
 | --- | --- |
-| Helpers | `die`, `to_lower`, `to_upper`, `filter_provider_models`, `normalize_provider_models`, `normalize_numbers`, `render_models_table`, `engine_v2_block_field`, `engine_v2_capable`, `engine_v2_http` |
+| Helpers | `die`, `to_lower`, `to_upper`, `filter_provider_models`, `normalize_provider_models`, `normalize_numbers`, `render_models_table` |
 | UI | `set_term_width`, `get_term_width`, `draw_line`, `draw_header`, `draw_symmetric_header`, `create_link`, `show_banner`, `render_markdown` |
 | Tag | `compute_device_tag`, `set_auth_tag`, `strip_tag_from_display` |
 | Keychest | `read_master_key`, `init_key_chest`, `migrate_key_chest`, `has_provider_key`, `encrypt_provider_key`, `decrypt_provider_key`, `load_provider_key`, `manage_keys` |

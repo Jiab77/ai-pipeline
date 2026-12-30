@@ -14,7 +14,7 @@
 # Contract:
 #   generate_speech — text -> audio file
 #
-# Dependencies: core.sh (provider keys and catalogue), lib/helpers.sh,
+# Dependencies: core.sh (provider keys and catalogue), engines/common.v2.sh,
 #               jq, curl, file, ffprobe, ffmpeg, base64;
 #               espeak-ng, espeak or pico2wave for the local engine.
 #
@@ -39,10 +39,9 @@
 # Options
 [[ -e $HOME/.debug ]] && set -x
 
-# core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
-# this engine still gets the shared plumbing: load it once, lazily.
+# Shared plumbing of the v2 engines: the first one loads it, the others reuse it.
 if ! declare -F engine_v2_http >/dev/null; then
-  VOICE_V2_HELPERS="${BASH_SOURCE[0]%/*}/../lib/helpers.sh"
+  VOICE_V2_HELPERS="${BASH_SOURCE[0]%/*}/common.v2.sh"
   # shellcheck source=/dev/null
   [[ ! -r $VOICE_V2_HELPERS ]] || source "$VOICE_V2_HELPERS"
 fi
@@ -51,7 +50,7 @@ fi
 VOICE_V2_GENDER="${VOICE_V2_GENDER:-${AI_GENDER:-neutral}}"     # Default gender
 VOICE_V2_MAX_TEXT=4096                                          # documented OpenAI TTS input ceiling
 
-# Transport tunables read by lib/helpers.sh (engine_v2_http).
+# Transport tunables read by common.v2.sh (engine_v2_http).
 ENGINE_V2_CONNECT_TIMEOUT=10
 ENGINE_V2_TIMEOUT=180
 

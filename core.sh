@@ -114,7 +114,7 @@ CORE_HANDLERS=(
   "voice"               # TBD
   "speech"              # TBD
   "jarnet"              # TBD
-  "pet"                 # For testing only -- goal is to be loaded by 'core.sh' or 'cli.sh' like 'CORE_HANDLERS+=("pet")'
+  "avatar"              # For testing only -- goal is to be loaded by 'core.sh' or 'cli.sh' like 'CORE_HANDLERS+=("avatar")'
 )
 LIB_DEPS=(              # Orders matter!
   "helpers"             # Global helpers
@@ -151,9 +151,9 @@ PBKDF_ITERATIONS=500000
 CREDENTIALS="${HOME}/.creds"
 
 # Sovereign Personality & Identity
-PET_ENABLED="${PET_ENABLED:-false}"
-PET_NAME="${PET_NAME:-shell}"
-PET_WALK="${PET_WALK:-true}"
+AVATAR_ENABLED="${AVATAR_ENABLED:-false}"
+AVATAR_NAME="${AVATAR_NAME:-shell}"
+AVATAR_WALK="${AVATAR_WALK:-true}"
 AI_NAME="${AI_NAME:-Jarvis}"
 AI_COAUTHOR="${AI_COAUTHOR-A.I.D.E <373731980+aide-agent-007@users.noreply.github.com>}"   # Signs the commits made by the model (empty: no signature)
 AI_GENDER="${AI_GENDER:-male}"
@@ -276,6 +276,7 @@ cleanup_the_mess() {
   rm -f "$TEMP_MEMORY_SYSTEM" \
         "$TEMP_MEMORY_USER" \
         "$TEMP_BASE64_OUTPUT" \
+        "$TEMP_MEDIA_PARTS" \
         "$TEMP_TOOLS_OUTPUT" \
         "$TEMP_TOOLS_HISTORY" \
         "$TEMP_PAYLOAD_ASSISTANT" \
@@ -296,8 +297,8 @@ cleanup_the_mess() {
     # Closing a paused sound
     [[ $(type -t voice_stop_paused) == function ]] && voice_stop_paused
 
-    # Closing the new AI pet plugin, only when this session started it
-    [[ $PET_STARTED == true ]] && "$PET_HANDLER" stop &>/dev/null
+    # Closing the AI avatar, only when this session started it
+    [[ $AVATAR_STARTED == true ]] && "$AVATAR_HANDLER" stop &>/dev/null
 
     # Killing JarNet service
     [[ -x $NET_HANDLER ]] && "$NET_HANDLER" down &>/dev/null
@@ -374,7 +375,7 @@ set_core_handlers() {
        voice) VOC_HANDLER="${ENG_DIR}/voice${ENGINE_VERSION}.sh" ;;
       speech) SPE_HANDLER="${ENG_DIR}/speech${ENGINE_VERSION}.sh" ;;
       jarnet) NET_HANDLER="${PLUG_DIR}/jarnet/jarnet.sh" ;;
-         pet) PET_HANDLER="${PLUG_DIR}/pet/pet.sh" ;;
+      avatar) AVATAR_HANDLER="${PLUG_DIR}/avatar/avatar.sh" ;;
            *) error "Unknown handler defined: $h" ;;
     esac
   done
@@ -461,6 +462,11 @@ check_deps() {
 # -----------------------------------------------------------------------------
 
 is_macos() { [[ "$(uname -s)" == "Darwin" ]]; }
+
+is_wsl() {
+  [[ -n "${WSL_DISTRO_NAME:-}" ]] && return 0
+  [[ -r /proc/sys/kernel/osrelease && $(</proc/sys/kernel/osrelease) == *[Mm]icrosoft* ]]
+}
 
 is_termux() {
   [[ -n "${TERMUX_VERSION:-}" ]] && return 0
@@ -589,6 +595,7 @@ set_temp_files() {
   TEMP_MEMORY_SYSTEM="${TMPDIR}/memory_sys.txt"
   TEMP_MEMORY_USER="${TMPDIR}/memory_usr.txt"
   TEMP_BASE64_OUTPUT="${TMPDIR}/image_output.b64"
+  TEMP_MEDIA_PARTS="${TMPDIR}/media_parts.json"
   TEMP_TOOLS_OUTPUT="${TMPDIR}/tools_output.json"
   TEMP_PAYLOAD_ASSISTANT="${TMPDIR}/payload_assistant.json"
   TEMP_PAYLOAD_ASSISTANT_HISTORY="${TMPDIR}/payload_assistant_history.json"
@@ -1845,15 +1852,15 @@ route_request() {
 # Primary Inference Layer
 # -----------------------------------------------------------------------------
 
-# Starts the desktop character of the pet plugin, when it is enabled
-pet_start() {
-  [[ -x $PET_HANDLER ]] || return
-  "$PET_HANDLER" start </dev/null >/dev/null && PET_STARTED=true
+# Brings the AI avatar to life on the desktop, when it is enabled
+avatar_start() {
+  [[ -x $AVATAR_HANDLER ]] || return
+  "$AVATAR_HANDLER" start </dev/null >/dev/null && AVATAR_STARTED=true
 }
 
-# Shows a mood on the desktop character of the pet plugin, when there is one
-pet_react() {
-  [[ -x $PET_HANDLER ]] && "$PET_HANDLER" play "$1" </dev/null &>/dev/null &
+# Shows a mood on the AI avatar, when it is on the desktop
+avatar_react() {
+  [[ -x $AVATAR_HANDLER ]] && "$AVATAR_HANDLER" play "$1" </dev/null &>/dev/null &
 }
 
 send_message() {
@@ -1880,25 +1887,36 @@ send_message() {
   [[ -r $MESSAGES_FILE ]] && all_messages=$(normalize_history "$(<"$MESSAGES_FILE")")
   [[ -z $all_messages ]] && all_messages="[]"
 
-  # Build user content for active payload (injecting loaded file context if present)
-  if [[ -n $EXTERNAL_FILE_LOADED && -r $EXTERNAL_FILE_LOADED ]]; then
-    if is_image_file "$EXTERNAL_FILE_LOADED" || is_video_file "$EXTERNAL_FILE_LOADED"; then
-      IS_MEDIA=true
-      local mime_type ; mime_type=$(get_mime_type "$EXTERNAL_FILE_LOADED")
-      media_to_b64 "$EXTERNAL_FILE_LOADED"
-      log_brain "Injecting active media in context: ${CLR_B_WHITE}${EXTERNAL_FILE_LOADED##*/}${ANSI_RESET} (${mime_type})"
-      unset EXTERNAL_FILE_LOADED    # Remove this line if it creates issue and rely on the '/unload' command to remove the injected file
-    else
-      log_brain "Injecting active file in context: ${CLR_B_WHITE}${EXTERNAL_FILE_LOADED##*/}${ANSI_RESET}"
-      local file_content ; file_content=$(<"$EXTERNAL_FILE_LOADED")
-      local filename="${EXTERNAL_FILE_LOADED##*/}"
-      local fileext="${EXTERNAL_FILE_LOADED##*.}"
-      # Keeps the [AUTH:...] provenance tag (rules.md) and REAL newlines ("\n" stayed literal)
-      local nl=$'\n'
-      user_content="[AUTH:$AUTH_TAG] Request: ${prompt} (${timestamp})${nl}File: ${filename}${nl}Content:${nl}\`\`\`${fileext}${nl}${file_content}${nl}\`\`\`${nl}"
-      log_brain "Injected file in context: ${CLR_B_WHITE}${EXTERNAL_FILE_LOADED##*/}${ANSI_RESET}"
-      unset EXTERNAL_FILE_LOADED    # Remove this line if it creates issue and rely on the '/unload' command to remove the injected file
-    fi
+  # Build user content for active payload (injecting the loaded files if present):
+  # the texts go in the text of the message, each media becomes one more part of it
+  if (( ${#EXTERNAL_FILE_LOADED[@]} > 0 )); then
+    local loaded_file filename fileext file_content mime_type media_type files_text=""
+    local nl=$'\n'
+    : > "$TEMP_MEDIA_PARTS"
+    for loaded_file in "${EXTERNAL_FILE_LOADED[@]}"; do
+      filename="${loaded_file##*/}"
+      fileext="${loaded_file##*.}"
+      if [[ ! -r $loaded_file ]]; then
+        log_warn "File not readable anymore, not sent: ${filename}"
+      elif is_image_file "$loaded_file" || is_video_file "$loaded_file"; then
+        IS_MEDIA=true
+        mime_type=$(get_mime_type "$loaded_file")
+        media_type="image_url"
+        [[ $mime_type == video/* ]] && media_type="video_url"
+        media_to_b64 "$loaded_file"
+        jq -nc --arg mime "$mime_type" --arg mtype "$media_type" --rawfile b64 "$TEMP_BASE64_OUTPUT" \
+          '{type: $mtype, ($mtype): {url: ("data:" + $mime + ";base64," + $b64)}}' >> "$TEMP_MEDIA_PARTS"
+        rm -f "$TEMP_BASE64_OUTPUT"
+        log_brain "Injected media in context: ${CLR_B_WHITE}${filename}${ANSI_RESET} (${mime_type})"
+      else
+        file_content=$(<"$loaded_file")
+        files_text+="File: ${filename}${nl}Content:${nl}\`\`\`${fileext}${nl}${file_content}${nl}\`\`\`${nl}"
+        log_brain "Injected file in context: ${CLR_B_WHITE}${filename}${ANSI_RESET}"
+      fi
+    done
+    # Keeps the [AUTH:...] provenance tag (rules.md) and REAL newlines ("\n" stayed literal)
+    [[ -n $files_text ]] && user_content="[AUTH:$AUTH_TAG] Request: ${prompt} (${timestamp})${nl}${files_text}"
+    EXTERNAL_FILE_LOADED=()    # Remove this line if it creates issue and rely on the '/unload' command to remove the injected files
   fi
 
   # Define the model to use for this request (auto-switch to vision model if image loaded)
@@ -1921,24 +1939,14 @@ send_message() {
   # 128 KB (MAX_ARG_STRLEN) ⇒ beyond that jq died and the turn went out EMPTY. Stage the
   # text in a FILE and read it back with --rawfile (same idiom as TEMP_MEMORY_USER below).
   if [[ $IS_MEDIA == true ]]; then
-    local media_type="image_url"
-    [[ $mime_type == video/* ]] && media_type="video_url"
     # The text part carries the [AUTH:...] provenance tag like any typed message
     printf '%s' "$user_content" > "$TEMP_PAYLOAD_USER"
     payload_messages=$(jq -rc \
       --rawfile prompt "$TEMP_PAYLOAD_USER" \
-      --arg mime "$mime_type" \
-      --arg mtype "$media_type" \
-      --rawfile b64 "$TEMP_BASE64_OUTPUT" \
-      '. + [{
-        role: "user",
-        content: [
-          {type: "text", text: $prompt},
-          {type: $mtype, ($mtype): {url: ("data:" + $mime + ";base64," + $b64)}}
-        ]
-      }]' <<<"$all_messages"
+      --slurpfile media "$TEMP_MEDIA_PARTS" \
+      '. + [{role: "user", content: ([{type: "text", text: $prompt}] + $media)}]' <<<"$all_messages"
     )
-    rm -f "$TEMP_BASE64_OUTPUT"
+    rm -f "$TEMP_MEDIA_PARTS"
   else
     printf '%s' "$user_content" > "$TEMP_PAYLOAD_USER"
     payload_messages=$(jq -rc --rawfile user "$TEMP_PAYLOAD_USER" '. + [{role: "user", content: $user}]' <<<"$all_messages" 2>/dev/null)
@@ -1984,11 +1992,11 @@ send_message() {
   log "\n${CLR_B_CYAN}${ICON_SEND} Sending query to ${target_desc}...${ANSI_RESET}"
 
   # Call the unified inference loop
-  pet_react think
+  avatar_react think
   if run_inference_loop "$active_model" "$payload_messages" "all" "true" "stdout" "true" "" "$all_messages" "$start_time"; then
-    pet_react joy
+    avatar_react joy
   else
-    pet_react cry
+    avatar_react cry
   fi
 
   # Restore original provider if a vision fallback was used
@@ -2365,6 +2373,7 @@ run_agent() {
 
   # 1. Check / Start JarNet transport stack
   jarnet_start
+  mailbox_init
   log_info "Starting JarNet watch mode in $wait_time seconds..."
   log_info "Press [q] to stop once started."
   sleep $wait_time
@@ -2475,16 +2484,12 @@ run_agent() {
     fi
 
     # -------------------------------------------------------------------------
-    # Task B: Maintain & Consolidate Memory periodically
+    # Task B: Maintain & Consolidate Memory periodically, from the JarNet mailbox
     # -------------------------------------------------------------------------
     local now ; now=$(date +%s)
     if (( now - last_consolidation >= consolidation_interval )); then
-      log_info "Running memory consolidation process..."
-      if declare -f check_and_trigger_heartbeat &>/dev/null; then
-        check_and_trigger_heartbeat
-      fi
+      mailbox_consolidate
       last_consolidation=$now
-      log_success "Memory consolidation process finished."
     fi
   done
 }
@@ -2791,8 +2796,8 @@ init_core() {
     fi
   fi
 
-  # Start new AI pet plugin (if enabled)
-  [[ ( $RUN_MODE == "chat" || $RUN_MODE == "auto" ) && $PET_ENABLED == true ]] && pet_start
+  # Start the AI avatar (if enabled)
+  [[ ( $RUN_MODE == "chat" || $RUN_MODE == "auto" ) && $AVATAR_ENABLED == true ]] && avatar_start
 
   # Download models when necessary
   [[ ! $BACKEND == "external" && ! $RUN_MODE == "server" ]] && PULL_MODELS=true
@@ -2809,8 +2814,8 @@ export AIDE_ROOT
 # Export defined AI name / gender
 export AI_NAME AI_GENDER
 
-# Export defined pet name / state
-export PET_NAME PET_SIZE PET_WALK
+# Export defined avatar name / state
+export AVATAR_NAME AVATAR_SIZE AVATAR_WALK
 
 # Resolve Segfault platform specific issue (took more than 8h to find out and solve)
 # Thanks Skyper for the indirect challenge to solve xD

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # ==============================================================================
-# plugins/pet/pet.sh — Animated character on the desktop
+# plugins/avatar/avatar.sh — The AI avatar, alive on the desktop
 # ==============================================================================
 # Plays short transparent clips in a small mpv window that stays above the
-# others: no frame, no background. One character = one folder of clips, where
+# others: no frame, no background. One avatar = one folder of clips, where
 # only 'idle.webm' is required.
 #
 # Author: Jiab77
@@ -21,10 +21,10 @@ set -u
 umask 077
 
 # Config
-PET=${PET_NAME:-shell}     # Default character: a folder name in 'clips/'
-SIZE=${PET_SIZE:-420}      # Height on screen, in pixels (the clips are made at 420)
-MOODS="joy think yawn"     # Emotions played on their own; any other clip waits for "play"
-WALK=${PET_WALK:-false}    # true: follows the mouse when it is brushed, same as "start --walk"
+AVATAR=${AVATAR_NAME:-shell}     # Default avatar: a folder name in 'clips/'
+SIZE=${AVATAR_SIZE:-420}         # Height on screen, in pixels (the clips are made at 420)
+MOODS="joy think yawn"           # Emotions played on their own; any other clip waits for "play"
+WALK=${AVATAR_WALK:-false}       # true: follows the mouse when it is brushed, same as "start --walk"
 
 # Internals
 case ${BASH_SOURCE[0]} in
@@ -36,34 +36,34 @@ CLIPS=$BASE/clips
 PACE=60                    # What the walking clips are made for: pixels per second, at 420 pixels high
 DELAY=10                   # Tenths of a second between the mouse leaving and the first step
 # mpv runs any command received on this socket: keep it in a folder private to the user
-SOCKET=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/aide-pet-$UID.sock
+SOCKET=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/aide-avatar-$UID.sock
 
 # Helpers
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Missing dependency: $1 (no installation attempted)"; }
 
-# Sends one JSON command to the running player, prints its answer; fails when no character is there
+# Sends one JSON command to the running player, prints its answer; fails when no avatar is there
 ask() { [[ -S $SOCKET ]] && printf '%s\n' "$1" | socat -t 2 - "UNIX-CONNECT:$SOCKET" 2>/dev/null; }
 
 # Functions
 usage() {
   cat <<USAGE
-Usage: pet.sh <command>
+Usage: avatar.sh <command>
 
   start [name|folder] [--walk]
-                        Show a character (default: $PET); with --walk, brush it
+                        Show an avatar (default: $AVATAR); with --walk, brush it
                         with the mouse and it follows you
   play <emotion>        Play one of its clips, then go back to idle
   stop                  Say goodbye
-  list                  Available characters and their emotions
+  list                  Available avatars and their emotions
 
 With the mouse: drag to move, double click for joy, double right click to close.
-Environment: PET_NAME (default character), PET_SIZE (height in pixels, default 420),
-PET_WALK (true: always start with --walk).
+Environment: AVATAR_NAME (default avatar), AVATAR_SIZE (height in pixels, default 420),
+AVATAR_WALK (true: always start with --walk).
 USAGE
 }
 
-pet_list() {
+avatar_list() {
   local dir clip names
   for dir in "$CLIPS"/*/; do
     [[ -r ${dir}idle.webm ]] || continue
@@ -77,30 +77,30 @@ pet_list() {
   done
 }
 
-pet_start() {
-  local pet=$PET walk=$WALK dir log mood count pick=0 round tries=0
+avatar_start() {
+  local avatar=$AVATAR walk=$WALK dir log mood count pick=0 round tries=0
   local -a moods playlist options
 
   while (( $# )); do
     case $1 in
       --walk) walk=true ;;
       -*) fail "Unknown option: $1" ;;
-      *) pet=${1:-$PET} ;;
+      *) avatar=${1:-$AVATAR} ;;
     esac
     shift
   done
 
   need mpv ; need socat ; need jq
-  if [[ $walk == true ]]; then need xdotool; fi
-  ask '{"command":["get_property","pid"]}' | grep -q '"success"' && fail 'A character is already there (pet.sh stop)'
+  if [[ $walk == true && -n ${DISPLAY:-} ]]; then need xdotool; fi
+  ask '{"command":["get_property","pid"]}' | grep -q '"success"' && fail 'An avatar is already there (avatar.sh stop)'
 
   # A name from 'clips/', or the path of any other folder of clips
-  if [[ $pet == */* ]]; then dir=${pet%/}; else dir=$CLIPS/$pet; fi
+  if [[ $avatar == */* ]]; then dir=${avatar%/}; else dir=$CLIPS/$avatar; fi
   dir=$(CDPATH='' cd -- "$dir" 2>/dev/null && pwd -P) && [[ -r $dir/idle.webm ]] \
-    || fail "No idle.webm for '$pet'. Available: $(pet_list | cut -d: -f1 | tr '\n' ' ')"
+    || fail "No idle.webm for '$avatar'. Available: $(avatar_list | cut -d: -f1 | tr '\n' ' ')"
 
   if [[ $walk == true && ! -d $dir/walk ]]; then
-    printf "%s\n" "This character cannot walk (no 'walk' folder)" >&2 ; walk=false
+    printf "%s\n" "This avatar cannot walk (no 'walk' folder)" >&2 ; walk=false
   fi
 
   # Mostly idle, with a mood drawn at random between two rests, never the same twice in a row
@@ -116,15 +116,18 @@ pet_start() {
     playlist+=("$dir/${moods[pick]}.webm")
   done
 
+  # '--gpu-dumb-mode': simplest drawing. Without it, mpv 0.40 and 0.41 without a graphics card (WSL, Unkernel)
+  # often show the avatar as a black silhouette
   options=(--no-config --no-audio --no-osc --osd-level=0 --msg-level=all=error
-    --no-input-default-bindings "--input-conf=$BASE/pet.conf" "--input-ipc-server=$SOCKET"
-    --vd=libvpx-vp9 --vo=gpu --background=none --keepaspect=no
-    --no-border --ontop --focus-on=never --show-in-taskbar=no --title=aide-pet
+    --no-input-default-bindings "--input-conf=$BASE/avatar.conf" "--input-ipc-server=$SOCKET"
+    --vd=libvpx-vp9 --vo=gpu --gpu-dumb-mode=yes --background=none --keepaspect=no
+    --no-border --ontop --focus-on=never --show-in-taskbar=no --title=aide-avatar
     "--autofit=x$SIZE" --geometry=-40-0 --loop-playlist=inf --prefetch-playlist=yes)
   if [[ $OSTYPE == linux* ]]; then
-    # X11 on purpose, through XWayland: a Wayland window can neither place itself nor stay on top
-    [[ -n ${DISPLAY:-} ]] || fail 'No graphical session found (DISPLAY is empty)'
-    options+=(--gpu-context=x11egl)
+    [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || fail 'No graphical session found (DISPLAY and WAYLAND_DISPLAY are empty)'
+    # mpv takes the first one that works. X11 first, even through XWayland: a Wayland window can neither
+    # place itself nor stay on top
+    options+=("--gpu-context=x11egl,wayland")
   fi
 
   log=$SOCKET.log
@@ -142,27 +145,27 @@ pet_start() {
       ask '{"command":["set_property","geometry",""]}' >/dev/null
     ;;
   esac
-  [[ $walk == true ]] && pet_follow "$dir" </dev/null >>"$log" 2>&1 &
+  [[ $walk == true ]] && avatar_follow "$dir" </dev/null >>"$log" 2>&1 &
   set +m
   printf '%s is here.\n' "${dir##*/}"
 }
 
-pet_play() {
+avatar_play() {
   local mood=${1:-} dir id
-  [[ -n $mood ]] || fail 'Usage: pet.sh play <emotion>'
+  [[ -n $mood ]] || fail 'Usage: avatar.sh play <emotion>'
   dir=$(ask '{"command":["get_property","path"]}' | jq -r '.data // empty') ; dir=${dir%/*}
-  [[ -n $dir ]] || fail 'No character on screen'
-  [[ $mood != */* && -r $dir/$mood.webm ]] || fail "This character has no '$mood' clip"
+  [[ -n $dir ]] || fail 'No avatar on screen'
+  [[ $mood != */* && -r $dir/$mood.webm ]] || fail "This avatar has no '$mood' clip"
 
   # Insert the clip after the current one, jump to it, then take it out of the list once played
   id=$(ask "$(jq -nc --arg f "$dir/$mood.webm" '{command: ["loadfile", $f, "insert-next"]}')" | jq -r '.data.playlist_entry_id // empty')
   [[ -n $id ]] || fail "mpv refused to play '$mood'"
   ask '{"command":["playlist-next"]}' >/dev/null
-  pet_forget "$id" >/dev/null 2>&1 &
+  avatar_forget "$id" >/dev/null 2>&1 &
 }
 
 # Removes a played clip from the list, as soon as it is no longer the current one
-pet_forget() {
+avatar_forget() {
   local index
   while sleep 1; do
     index=$(ask '{"command":["get_property","playlist"]}' | jq -r --argjson id "$1" \
@@ -173,29 +176,31 @@ pet_forget() {
   done
 }
 
-# Walking (start --walk): brush the character, leave by one side, and it follows you that way.
+# Walking (start --walk): brush the avatar, leave by one side, and it follows you that way.
 # It never knows where the mouse is on the screen, only when it is over its own window.
-pet_follow() {
+avatar_follow() {
   local dir=$1 pipe=$SOCKET.pipe pace=$(( PACE * SIZE / 420 )) id screen
-  local t=0 len=0 hover=no mouse=0 clip=''          # What pet_look reads
+  local t=0 len=0 hover=no mouse=0 clip=''          # What avatar_look reads
   local X=0 Y=0 WIDTH=0 home='' was=no call='' waited=0
   local side='' last=0 pos=0 before=0 floor=0 room=0 found=0 held=0 stopping=0
-  trap '' HUP    # Stays with the character when the terminal closes
+  trap '' HUP    # Stays with the avatar when the terminal closes
 
   # One connection for the whole session: questions on 8, answers on 9
   rm -f -- "$pipe" ; mkfifo -- "$pipe" || return
   exec 8<>"$pipe" 9< <(exec 8>&- ; socat - "UNIX-CONNECT:$SOCKET" <"$pipe" 2>/dev/null)
-  pet_look ; rm -f -- "$pipe"
+  avatar_look ; rm -f -- "$pipe"
+  # Only X11 tells where a window is: no walking on Wayland
+  ask '{"command":["get_property","current-gpu-context"]}' | grep -q x11egl || return
   id=$(ask '{"command":["get_property","window-id"]}' | jq -r '.data // empty')
   read -r screen _ < <(xdotool getdisplaygeometry)
 
-  while pet_look; do
-    if [[ -n $side ]]; then pet_walk ; else pet_wait ; sleep 0.1 ; fi
+  while avatar_look; do
+    if [[ -n $side ]]; then avatar_walk ; else avatar_wait ; sleep 0.1 ; fi
   done
 }
 
 # What the player shows, times in milliseconds; fails once it is gone
-pet_look() {
+avatar_look() {
   local line spot
   # shellcheck disable=SC2016  # mpv expands these, not Bash; the values after ":" are for the instant between two clips
   # The mouse in one piece, {"x":1,"y":2,"hover":true}: before mpv 0.42 its fields cannot be asked one by one
@@ -216,7 +221,7 @@ pet_look() {
 }
 
 # Where the window really is, since the mouse can drag it; other xdotool commands may come first
-pet_place() {
+avatar_place() {
   local key value
   while IFS='=' read -r key value; do
     case $key in X) X=$value ;; Y) Y=$value ;; WIDTH) WIDTH=$value ;; esac
@@ -224,9 +229,9 @@ pet_place() {
 }
 
 # At rest: waits for the mouse to come, then to leave by one side
-pet_wait() {
+avatar_wait() {
   if [[ $hover == yes ]]; then
-    [[ -n $home ]] || { pet_place; home=$X,$Y; }
+    [[ -n $home ]] || { avatar_place; home=$X,$Y; }
     call=''
   elif [[ $was == yes ]]; then
     waited=0
@@ -235,13 +240,13 @@ pet_wait() {
   was=$hover
   [[ -n $call ]] && (( ++waited > DELAY )) && [[ $clip == idle.webm ]] || return 0
 
-  pet_place
+  avatar_place
   # Dragged since the last time: it has just been put there, so it stays
-  if [[ $X,$Y == "$home" ]]; then pet_leave "$call"; else home=$X,$Y; fi
+  if [[ $X,$Y == "$home" ]]; then avatar_leave "$call"; else home=$X,$Y; fi
   call=''
 }
 
-pet_leave() {
+avatar_leave() {
   local part loop tries=0
   if [[ $1 == left ]]; then room=$X; else room=$(( screen - X - WIDTH )); fi
   (( room > pace )) || return 0    # Already at the edge
@@ -254,22 +259,22 @@ pet_leave() {
       '{command: ["loadfile", $f, "insert-next", -1, $o]}' >&8
   done
   printf '%s\n' '{"command":["playlist-next"]}' >&8
-  while pet_look && [[ $clip != "$side-turn.webm" ]] && (( ++tries < 40 )); do sleep 0.05; done
+  while avatar_look && [[ $clip != "$side-turn.webm" ]] && (( ++tries < 40 )); do sleep 0.05; done
 }
 
 # Neither where it was sent nor where it was just before (a busy screen can be one move late):
 # a hand is carrying it, so it lets go
-pet_carried() {
+avatar_carried() {
   local low=$before high=$pos
   (( low > high )) && low=$pos high=$before
   (( X < low / 1000 - 8 || X > high / 1000 + 8 || Y < floor - 8 || Y > floor + 8 )) && held=1
 }
 
 # On the way: the window moves by what the legs did since the last look
-pet_walk() {
+avatar_walk() {
   local moved
   case $clip in
-    "$side-turn.webm") pet_place sleep 0.03 ; pet_carried ;;
+    "$side-turn.webm") avatar_place sleep 0.03 ; avatar_carried ;;
     "$side-back.webm") sleep 0.03 ;;
     "$side-step.webm")
       (( len )) || { sleep 0.03 ; return ; }    # Between two clips mpv knows no length: not a step
@@ -287,37 +292,37 @@ pet_walk() {
 
       before=$pos room=$(( room - pace * moved ))
       if [[ $side == left ]]; then pos=$(( pos - pace * moved )); else pos=$(( pos + pace * moved )); fi
-      pet_place windowmove "$id" $(( pos / 1000 )) "$floor" sleep 0.03
-      pet_carried
+      avatar_place windowmove "$id" $(( pos / 1000 )) "$floor" sleep 0.03
+      avatar_carried
     ;;
     *)
       # Arrived, or interrupted by another clip: take the walk out of the list
       ask '{"command":["get_property","playlist"]}' | jq -c --arg d "$dir/walk/" \
         '[.data[] | (.filename | startswith($d)) and (.current | not)] | indices(true) | reverse[]
         | {command: ["playlist-remove", .]}' >&8
-      side='' was=$hover ; pet_place ; home=$X,$Y
-      (( found && ! held )) && ( pet_play joy )
+      side='' was=$hover ; avatar_place ; home=$X,$Y
+      (( found && ! held )) && ( avatar_play joy )
     ;;
   esac
 }
 
-pet_stop() {
-  ask '{"command":["quit"]}' >/dev/null || fail 'No character on screen'
+avatar_stop() {
+  ask '{"command":["quit"]}' >/dev/null || fail 'No avatar on screen'
   rm -f -- "$SOCKET" "$SOCKET.log"
 }
 
 # Composition root
-pet_main() {
+avatar_main() {
   local cmd=${1:-}
   [[ $# -gt 0 ]] && shift
   case $cmd in
-    start) pet_start "$@" ;;
-    play)  pet_play "$@" ;;
-    stop)  pet_stop ;;
-    list)  pet_list ;;
+    start) avatar_start "$@" ;;
+    play)  avatar_play "$@" ;;
+    stop)  avatar_stop ;;
+    list)  avatar_list ;;
     ""|-h|--help|help) usage ;;
     *) usage >&2; return 2 ;;
   esac
 }
 
-[[ ${BASH_SOURCE[0]} == "$0" ]] && pet_main "$@"
+[[ ${BASH_SOURCE[0]} == "$0" ]] && avatar_main "$@"

@@ -48,6 +48,13 @@ VOICE_RECORD_PID=""
 VOICE_RECORD_FILE=""
 
 # -----------------------------------------------------------------------------
+# Media Handling Features
+# -----------------------------------------------------------------------------
+
+LOAD_MAX="${LOAD_MAX:-10}"    # Most files loaded with /load for one message
+EXTERNAL_FILE_LOADED=()       # Files loaded with /load, sent with the next message
+
+# -----------------------------------------------------------------------------
 # High-Fidelity Interactive Conversational Loop
 # -----------------------------------------------------------------------------
 
@@ -76,6 +83,7 @@ set_key_bindings() {
   bind 'set enable-bracketed-paste on' 2>/dev/null    # Allow multi-lines copy/pasting (normally :P)
   bind -x '"\C-x\C-a": save_input' 2>/dev/null
   bind '"\C-m": "\C-x\C-a\C-j"' 2>/dev/null         # Enter: save the whole input, then send it
+  bind '"\e[27;2;13~": "\C-v\C-j"' 2>/dev/null       # Shift+Enter: new line, without sending
 }
 
 # Show init state
@@ -156,7 +164,8 @@ run_chat() {
   local backend_upper ; backend_upper=$(to_upper "$BACKEND")
   local provider_upper ; provider_upper=$(to_upper "$PROVIDER")
   local model_upper ; model_upper=$(to_upper "$CHAT_MODEL")
-  local custom_prompt ; custom_prompt="$(printf '\n\001%s\002%sUser\001%s\002 \001%s\002❯\001%s\002 ' "${CLR_B_GREEN}" "${ICON_USER}" "${ANSI_RESET}" "${CLR_B_BLACK}" "${ANSI_RESET}")"
+  # The two marks (OSC 133) tell the terminal where the typed text starts: a click can then move the cursor in it
+  local custom_prompt ; custom_prompt="$(printf '\n\001\e]133;P;k=i\a\002\001%s\002%sUser\001%s\002 \001%s\002❯\001%s\002 \001\e]133;B\a\002' "${CLR_B_GREEN}" "${ICON_USER}" "${ANSI_RESET}" "${CLR_B_BLACK}" "${ANSI_RESET}")"
 
   # Init visual interface
   init_cli
@@ -165,7 +174,11 @@ run_chat() {
   while true; do
     # Handle user message and keys with the custom prompt
     FULL_INPUT=""
+
+    # Order matters: 1. print, 2. read, 3. print
+    printf '\e]133;A;cl=line\a'    # Start of the prompt, once: repeated inside it, it could add a line
     read -e -p "$custom_prompt" -r USER_MSG
+    printf '\e]133;C\a'            # End of the typed text
     if [[ $FULL_INPUT == *$'\n'* ]]; then
       USER_MSG="$FULL_INPUT"
     elif [[ -t 0 ]] && (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404 )); then
@@ -174,6 +187,11 @@ run_chat() {
 
     # Skip processing if empty input
     [[ -z $USER_MSG ]] && continue
+
+    # Files dropped after "/load ": the only pasted block that stays a command, and only if every line is a path
+    if [[ $USER_MSG == "/load "*$'\n'* ]]; then
+      local dropped_files ; dropped_files=$(join_dropped_files "$USER_MSG") && USER_MSG="$dropped_files"
+    fi
 
     # Save into history
     history -s "$USER_MSG"
@@ -222,9 +240,9 @@ ${CLR_B_CYAN}✨ Available Commands ✨${ANSI_RESET}
   ${CLR_B_GREEN}/migrate [--apply]${ANSI_RESET}             • Migrate master key file to new format
   ${CLR_B_GREEN}/replay${ANSI_RESET}                        • Resend the last message
   ${CLR_B_GREEN}/launch [app] [path]${ANSI_RESET}           • Launch app with prepared environment variables
-  ${CLR_B_GREEN}/load <file>${ANSI_RESET}                   • Load file in the chat context
+  ${CLR_B_GREEN}/load <file> [file...]${ANSI_RESET}         • Load files in the chat context, sent with the next message
   ${CLR_B_GREEN}/run <cmd>${ANSI_RESET}                     • Execute a shell command locally in the session
-  ${CLR_B_GREEN}/unload${ANSI_RESET}                        • Unload previously loaded file from the chat context
+  ${CLR_B_GREEN}/unload${ANSI_RESET}                        • Unload previously loaded files from the chat context
   ${CLR_B_GREEN}/start${ANSI_RESET}                         • Switch active context to multi-agent pipeline
   ${CLR_B_GREEN}/quit|/exit|/bye${ANSI_RESET}               • Terminate session gracefully
 EOF
@@ -714,31 +732,40 @@ EOF
         [[ $user_path == "~" || $user_path == "~/"* ]] && user_path="${HOME}${user_path#"~"}"
         launch_ext_app "$user_app" "$user_path"   # Runs as a child, the chat resumes when it exits
       ;;
-      "/load") log_warn "Missing command arguments. Usage: /load <file>" ;;
+      "/load") log_warn "Missing command arguments. Usage: /load <file> [file...]" ;;
       "/load "*)
-        local file="${USER_MSG#"/load "}"
-        local filename="${file##*/}"
-        local fileext="${file##*.}"
+        local file filename fileext
         local max_preview_lines=100
 
-        if [[ -r $file ]]; then
-          EXTERNAL_FILE_LOADED="$file"    # Bind to core global state
-          log_step "Loading file: ${CLR_B_YELLOW}${filename}${ANSI_RESET}"
-          echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
-          if ! is_image_file "$file" && ! is_video_file "$file"; then
-            echo -e "Loaded file: ${filename}\n\n\`\`\`${fileext}\n$(head -n$max_preview_lines "$file")\n\`\`\`" | render_markdown
+        split_file_paths "${USER_MSG#"/load "}"
+        for file in "${FILE_PATHS[@]}"; do
+          file=$(user_file_path "$file")
+          filename="${file##*/}"
+          fileext="${file##*.}"
+
+          if (( ${#EXTERNAL_FILE_LOADED[@]} >= LOAD_MAX )); then
+            log_warn "Loading limited to ${LOAD_MAX} files per message: ${filename} not loaded."
+          elif [[ -r $file ]]; then
+            EXTERNAL_FILE_LOADED+=("$file")    # Read by send_message() in core.sh
+            log_step "Loading file: ${CLR_B_YELLOW}${filename}${ANSI_RESET}"
+            echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
+            if ! is_image_file "$file" && ! is_video_file "$file"; then
+              echo -e "Loaded file: ${filename}\n\n\`\`\`${fileext}\n$(head -n$max_preview_lines "$file")\n\`\`\`" | render_markdown
+            else
+              echo -e "Loaded media: ${filename}"
+            fi
+            echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
           else
-            echo -e "Loaded media: ${filename}"
+            log_warn "Unable to load file: ${CLR_B_RED}${file}${ANSI_RESET} (File not found or missing required permissions)"
           fi
-          echo -e "${CLR_B_BLACK}$(draw_line "─" "$(get_term_width)")${ANSI_RESET}"
-        else
-          log_warn "Unable to load file: ${CLR_B_RED}${file}${ANSI_RESET} (File not found or missing required permissions)"
-        fi
+        done
       ;;
       "/unload")
-        if [[ -n $EXTERNAL_FILE_LOADED ]]; then
-          log_step "Unloading external file: ${CLR_B_YELLOW}${EXTERNAL_FILE_LOADED##*/}${ANSI_RESET}"
-          unset EXTERNAL_FILE_LOADED
+        if (( ${#EXTERNAL_FILE_LOADED[@]} > 0 )); then
+          for file in "${EXTERNAL_FILE_LOADED[@]}"; do
+            log_step "Unloading external file: ${CLR_B_YELLOW}${file##*/}${ANSI_RESET}"
+          done
+          EXTERNAL_FILE_LOADED=()
         else
           log_warn "No file currently loaded."
         fi

@@ -21,6 +21,10 @@ tools/web-browse/tests/
 tests/archives/
 tests/trading/
 
+# Same folders when they are links: a "/" at the end only matches real folders
+/data
+/keys
+
 # Files that must never be published
 providers.biollm.json
 providers.old.json

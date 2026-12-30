@@ -56,11 +56,12 @@ The story behind its browser tool was published in [Phrack #73](https://phrack.o
 You don't have to install anything on your computer to try A.I.D.E. [Unkernel](https://github.com/pithings/unkernel) runs a real Linux system inside a browser tab: a Linux kernel compiled to WebAssembly, running unmodified Debian (aarch64) programs. Your own system is never touched, and you can reset the VM whenever you want.
 
 ![Unkernel freshly started](docs/unkernel-running.png)
-![A.I.D.E running in Unkernel](docs/unkernel-running-aide.png)
+![A.I.D.E running in Unkernel, with its avatar on the desktop](docs/unkernel-running-avatar-jarnet.png)
 
 1. Open [unkernel.dev](https://unkernel.dev/) in a recent browser (Chrome/Edge 137+, Firefox 153+, Safari 27+).
 2. In the settings, Debian is already the default distrib, just give the VM some room. We use 4 CPUs, 2 GiB of memory and a 10 GiB disk.
 3. In the terminal, run the one-liner from [the next section](#the-one-liner), then `aide`.
+4. To see the avatar too, just install `mpv`, `socat`, and `jq`, put `AVATAR_ENABLED=true` in `config/cli.conf`, then start `aide` again. Drag it with the mouse to the place you like.
 
 Used settings:
 
@@ -283,6 +284,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `RUN_MODE` | Default mode: `chat`, `auto`, `simple` |
 | `DETECT_MODE` | Automatic media file detection: `images`, `videos`, `all`, `off` (default: off). Every file found is sent to the provider |
 | `DETECT_MAX` | Most files sent by the automatic detection for one message (default: 10). `read_image` and `read_video` are not counted |
+| `LOAD_MAX` | Most files loaded with `/load` for one message (default: 10) |
 | `IMAGE_PREVIEW` | Show generated images in the terminal with `chafa`: `on`, `off` (default: on) |
 | `STATUS_BAR` | Tor status bar: `on`, `off` (default: on) |
 | `KILL_ON_EXIT` | Stop the background services on exit (default: true) |
@@ -306,7 +308,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `AUDIO_LANG` | Spoken language for voice (default: auto) |
 | `AI_GENDER` | Gender of your AI (default: male) |
 | `AI_COAUTHOR` | Signature of the commits made by the model (empty: no signature) |
-| `PET_ENABLED` | Show an animated character on the desktop during the chat (default: false) |
+| `AVATAR_ENABLED` | Show your AI's avatar, alive on the desktop, during the chat (default: false) |
 
 </details>
 
@@ -338,8 +340,8 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 | `/commit` | Save the conversation into memory now |
 | `/heartbeat [count]` | Messages between memory tidy-ups |
 | `/clear` | Wipe the current conversation |
-| `/load <file>` | Load a text or media file into the conversation |
-| `/unload` | Unload it |
+| `/load <file> [file...]` | Load text or media files, sent with your next message. Each `/load` adds to the list |
+| `/unload` | Unload them all |
 | `/replay` | Resend the last message |
 | `/run <cmd>` | Run a shell command |
 | `/launch [app] [path]` | Launch another AI tool with the right environment |
@@ -354,9 +356,13 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 
 | Shortcut | Action |
 |:---|:---|
+| `Shift+Enter` | New line, without sending the message |
 | `Alt+V` | Dictate: records, transcribes and sends your message |
 | `Alt+S` | Read the last answer aloud |
 | `Alt+K` | Pause or resume the audio |
+| Mouse click | Move the cursor in the text you are typing |
+
+`Shift+Enter` and the mouse click depend on your terminal. Ghostty needs nothing, Windows Terminal needs [two settings](#-extra-integration).
 
 </details>
 
@@ -402,7 +408,7 @@ Every script that loads `core.sh` reads the `.conf` file named after itself in `
 - **`tools.sh`**: checks each tool call the model makes and runs it locally.
 - **`engines/`**: image, video, voice and speech.
 - **`lib/`**: small pure-Bash building blocks (base64, sha256, timeout…).
-- **`plugins/`**: optional capabilities (JarNet, desktop, pet).
+- **`plugins/`**: optional capabilities (JarNet, desktop, avatar).
 
 Each file's version is in its header.
 
@@ -488,6 +494,26 @@ Small local models get a lighter set ([`config/tools-light.json`](config/tools-l
 </details>
 
 <details>
+<summary><b>Windows Terminal: mouse click and Shift+Enter</b></summary>
+
+Open the menu next to the tabs, then hold `Shift` and click **Settings**: this opens `settings.json`. Add these lines to the `defaults` and `actions` sections that are already there:
+
+```json
+"profiles": {
+    "defaults": {
+        "experimental.repositionCursorWithMouse": true
+    }
+},
+"actions": [
+    { "command": { "action": "sendInput", "input": "\u001b[27;2;13~" }, "keys": "shift+enter" }
+]
+```
+
+The first one lets you click in the text you are typing to move the cursor. Microsoft calls it experimental: it may not work in every case. The second one makes `Shift+Enter` start a new line instead of sending the message.
+
+</details>
+
+<details>
 <summary><b>Start aide automatically (Ubuntu, Termux)</b></summary>
 
 ```bash
@@ -532,7 +558,7 @@ And without projects like `bash`, `tor`, `curl`, `jq`, `htmlq`, `websocat`, `soc
 
 MIT License.
 
-- **v1.12.0 (current)**: v3 engines, new installer, new desktop control / pet plugins, bugfixes and improvements
+- **v1.12.0 (current)**: v3 engines, new installer, new desktop control / avatar plugins, bugfixes and improvements
 - **v2.0.0 (horizon)**: web dashboard, Cognitive Router & Proxy (CRP) gateway, charmbracelet/gum interface.
 
 ## ⭐ Star History

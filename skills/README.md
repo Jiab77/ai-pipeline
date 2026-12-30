@@ -10,13 +10,14 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 
 | Skill | Domain | Description |
 | :--- | :--- | :--- |
+| [`avatar-animation.md`](avatar-animation.md) | Living Avatar | Bringing your own avatar to life, for the **avatar** plugin: portrait, clips, transparent cutting, walking, checks. |
 | [`browser-automation.md`](browser-automation.md) | Browser Automation | Driving a Chromium-based browser through the Chrome DevTools Protocol with native input events: actions, Tor and local routing, session persistence. |
-| [`desktop.md`](desktop.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
-| [`gimp.md`](gimp.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |
-| [`jarnet.md`](jarnet.md) | Sovereign Networking | Complete operational handbook for **JarNet**, an autonomous, decentralized Agent-to-Agent (A2A) protocol over Tor Onion Services. |
-| [`goaccess.md`](goaccess.md) | Web Log Analysis | Practical handbook for **GoAccess**: log formats, terminal and structured reports, metric interpretation, persistence, and privacy-aware operation. |
-| [`pet.md`](pet.md) | Desktop Pet | Making your own animated character for the **pet** plugin: portrait, clips, transparent cutting, walking, checks. |
 | [`claude-memory.md`](claude-memory.md) | Claude Code only | **Not for the pipeline entity.** One central memory for all your Claude Code projects: setup, format, habits, limits, and privacy rules. |
+| [`desktop.md`](desktop.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
+| [`discussion-analysis.md`](discussion-analysis.md) | Discussion Analysis | Reading a discussion with your human: who is right, what is wrong, what is hidden, and what nobody can know. |
+| [`gimp.md`](gimp.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |
+| [`goaccess.md`](goaccess.md) | Web Log Analysis | Practical handbook for **GoAccess**: log formats, terminal and structured reports, metric interpretation, persistence, and privacy-aware operation. |
+| [`jarnet.md`](jarnet.md) | Sovereign Networking | Complete operational handbook for **JarNet**, an autonomous, decentralized Agent-to-Agent (A2A) protocol over Tor Onion Services. |
 
 ---
 

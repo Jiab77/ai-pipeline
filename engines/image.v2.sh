@@ -14,7 +14,7 @@
 #   generate_image — text -> image
 #   modify_image   — image (+ optional mask) -> image
 #
-# Dependencies: core.sh (provider keys and catalogue), lib/helpers.sh,
+# Dependencies: core.sh (provider keys and catalogue), engines/common.v2.sh,
 #               jq, curl, file, base64, ffprobe, ffmpeg; exiftool only when
 #               metadata stripping is enabled.
 #
@@ -37,16 +37,14 @@
 # Options
 [[ -e $HOME/.debug ]] && set -x
 
-# core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
-# this engine (and any caller that sourced core first but not the libs) still
-# gets the shared plumbing: load it once, lazily, when it is missing.
+# Shared plumbing of the v2 engines: the first one loads it, the others reuse it.
 if ! declare -F engine_v2_http >/dev/null; then
-  IMG_V2_HELPERS="${BASH_SOURCE[0]%/*}/../lib/helpers.sh"
+  IMG_V2_HELPERS="${BASH_SOURCE[0]%/*}/common.v2.sh"
   # shellcheck source=/dev/null
   [[ ! -r $IMG_V2_HELPERS ]] || source "$IMG_V2_HELPERS"
 fi
 
-# Transport tunables are read by lib/helpers.sh (engine_v2_http); the engine
+# Transport tunables are read by common.v2.sh (engine_v2_http); the engine
 # only has to state them for its own calls.
 ENGINE_V2_CONNECT_TIMEOUT=10
 ENGINE_V2_TIMEOUT=180

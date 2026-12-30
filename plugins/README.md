@@ -4,9 +4,31 @@ Optional capabilities that extend the AI Pipeline. Each plugin lives in its own 
 
 | Plugin | What it does | Status |
 | --- | --- | --- |
+| [Avatar](#avatar) | Your AI's avatar, alive on your desktop, which reacts to the chat | New |
 | [Desktop](#desktop) | Lets the agent see and control a Linux desktop (GNOME, KDE), with your approval | Being tested |
 | [JarNet](#jarnet) | Peer-to-peer messages between agents over Tor onion services | In use |
-| [Pet](#pet) | A small animated character on your desktop, which reacts to the chat | New |
+
+## Avatar
+
+| File | Version | Role |
+| --- | --- | --- |
+| [`avatar.sh`](avatar/avatar.sh) | **0.1.0** | Shows the avatar with `mpv`, plays its emotions, makes it walk. |
+| [`avatar.conf`](avatar/avatar.conf) | — | Mouse buttons. |
+| [`avatar.md`](avatar/avatar.md) | **Plugin doc** | Requirements, commands, settings, walking, limits. |
+| [`clips/`](avatar/clips/README.md) | — | The five included avatars, and how they were made. |
+
+Your AI's avatar, alive on the desktop above the other windows. It thinks while the model works, is happy when the answer comes and cries when it fails. It never knows what is said in the conversations.
+
+- **Off by default**: `AVATAR_ENABLED=true` in `config/cli.conf` shows it with the chat, and it leaves with it.
+- **Five avatars to start with**: `shell` (default), `owl`, `fox`, `robot` and `cat`. To bring your own to life, see [`skills/avatar-animation.md`](../skills/avatar-animation.md).
+- **Requires** a graphical desktop, `mpv` 0.39 or later, `socat` and `jq`, plus `xdotool` for walking.
+
+```bash
+./avatar/avatar.sh start owl    # Show an avatar
+./avatar/avatar.sh play joy     # Play an emotion
+./avatar/avatar.sh list         # Avatars and their emotions
+./avatar/avatar.sh stop         # Say goodbye
+```
 
 ## Desktop
 
@@ -69,25 +91,3 @@ Runtime data and keys:
 
 - JarNet's state lives in `data/jarnet/`: inbox, sent log, peers, read offsets.
 - The node's identity keys, in `data/jarnet/keys/` and `.tor/`, are private: never commit or share them.
-
-## Pet
-
-| File | Version | Role |
-| --- | --- | --- |
-| [`pet.sh`](pet/pet.sh) | **0.1.0** | Shows the character with `mpv`, plays its emotions, makes it walk. |
-| [`pet.conf`](pet/pet.conf) | — | Mouse buttons. |
-| [`pet.md`](pet/pet.md) | **Plugin doc** | Requirements, commands, settings, walking, limits. |
-| [`clips/`](pet/clips/README.md) | — | The five characters, and how they were made. |
-
-A character lives on the desktop, above the other windows. It thinks while the model works, is happy when the answer comes and cries when it fails. It never knows what is said in the conversations.
-
-- **Off by default**: `PET_ENABLED=true` in `config/cli.conf` shows it with the chat, and it leaves with it.
-- **Five characters**: `shell` (default), `owl`, `fox`, `robot` and `cat`. To make your own, see [`skills/pet.md`](../skills/pet.md).
-- **Requires** a graphical desktop, `mpv` 0.39 or later, `socat` and `jq`, plus `xdotool` for walking.
-
-```bash
-./pet/pet.sh start owl    # Show a character
-./pet/pet.sh play joy     # Play an emotion
-./pet/pet.sh list         # Characters and their emotions
-./pet/pet.sh stop         # Say goodbye
-```

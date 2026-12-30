@@ -1621,5 +1621,7 @@ case "$FUNC_NAME" in
       desktop_capture) handle_desktop_capture || exit 255 ;;
     esac
   ;;
-  *) "$FUNC_NAME" "$FUNC_ARGS" 2>&1 ;;
+  # No "2>&1" on the call itself: Bash would keep a copy of the old stderr for the whole call, a sound
+  # left playing would inherit it, and core.sh would wait for its end
+  *) exec 2>&1 ; "$FUNC_NAME" "$FUNC_ARGS" ;;
 esac

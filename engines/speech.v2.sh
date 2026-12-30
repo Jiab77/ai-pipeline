@@ -14,7 +14,7 @@
 # Contract:
 #   transcribe_audio — audio file -> text
 #
-# Dependencies: core.sh (provider keys and catalogue), lib/helpers.sh,
+# Dependencies: core.sh (provider keys and catalogue), engines/common.v2.sh,
 #               jq, curl, file, ffprobe, base64;
 #               whisper-cli (whisper.cpp) for the local engine.
 #
@@ -38,17 +38,16 @@
 # Options
 [[ -e $HOME/.debug ]] && set -x
 
-# core.sh loads lib/helpers.sh through LIB_DEPS. A harness that sources only
-# this engine still gets the shared plumbing: load it once, lazily.
+# Shared plumbing of the v2 engines: the first one loads it, the others reuse it.
 if ! declare -F engine_v2_http >/dev/null; then
-  SPEECH_V2_HELPERS="${BASH_SOURCE[0]%/*}/../lib/helpers.sh"
+  SPEECH_V2_HELPERS="${BASH_SOURCE[0]%/*}/common.v2.sh"
   # shellcheck source=/dev/null
   [[ ! -r $SPEECH_V2_HELPERS ]] || source "$SPEECH_V2_HELPERS"
 fi
 
 SPEECH_V2_MAX_UPLOAD=26214400   # 25 MiB documented transcription cap
 
-# Transport tunables read by lib/helpers.sh (engine_v2_http).
+# Transport tunables read by common.v2.sh (engine_v2_http).
 ENGINE_V2_CONNECT_TIMEOUT=10
 ENGINE_V2_TIMEOUT=180
 

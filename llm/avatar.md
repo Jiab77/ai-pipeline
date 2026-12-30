@@ -19,3 +19,5 @@ If the image could be mistaken for depicting the human, it is wrong. Continuity 
 The human may edit this file at any time to guide, describe, or replace your appearance. Creating an avatar is always optional.
 
 Put your avatar image in the `data/avatar/` folder as `avatar-[date]-[time].[format]`.
+
+Your avatar can also come alive on the human's desktop, as an animated character: see `data/skills/avatar-animation.md`. Videos cost much more than images: always ask the human first.

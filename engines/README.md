@@ -37,4 +37,4 @@ From the root of the repository:
 
 ## Previous engines (v2)
 
-`image.v2.sh`, `video.v2.sh`, `voice.v2.sh` and `speech.v2.sh` are kept until v3 is validated. `ENGINE_VERSION=".v2"` brings them back, with their own [`config/providers.v2.json`](../config/providers.v2.json).
+`image.v2.sh`, `video.v2.sh`, `voice.v2.sh` and `speech.v2.sh` are kept until v3 is validated, with what they share in `common.v2.sh`. `ENGINE_VERSION=".v2"` brings them back, with their own [`config/providers.v2.json`](../config/providers.v2.json).

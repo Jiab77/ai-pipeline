@@ -1,12 +1,12 @@
 # How these characters were made
 
-Everything here was generated with AI models. This page gives the whole recipe, failures included, so that anyone can check it, redo a character or make another one. The method itself is explained step by step in [`skills/pet.md`](../../../skills/pet.md).
+Everything here was generated with AI models. This page gives the whole recipe, failures included, so that anyone can check it, redo a character or make another one. The method itself is explained step by step in [`skills/avatar-animation.md`](../../../skills/avatar-animation.md).
 
 The characters come from **text descriptions only**: no photo, no drawing and no existing character was given to the models.
 
 ## Who did what
 
-- **The human:** the idea of a living character on the desktop, the walking, the cat, the final word on every character, what it may and may not do (walking off by default, a delay before it starts, `cry` only on demand), and the review on a real screen.
+- **The human:** the idea of an AI avatar that comes alive on the desktop, the walking, the cat, the final word on every character, what it may and may not do (walking off by default, a delay before it starts, `cry` only on demand), and the review on a real screen.
 - **The AI:** the other four ideas, all the texts below, the scripts, the generation, the cutting and the first check of each clip.
 
 ## Models and numbers
@@ -20,7 +20,7 @@ The characters come from **text descriptions only**: no photo, no drawing and no
 
 At the quoted prices ($0.13, $0.19, $0.08 and $0.23 each), that is about $10.30, of which $5.50 for what is shipped. Nearly half of the money went into learning, mostly how to walk.
 
-Everything after that is `ffmpeg`, on the computer: background removed, edge cleaned, slow camera zoom undone, scaled to 310x420, 24 images per second, VP9 with transparency, no sound.
+Everything after that is `ffmpeg`, on the computer, through [`make.sh`](make.sh): background removed, edge cleaned, slow camera zoom undone, scaled to 310x420, 24 images per second, VP9 with transparency, no sound.
 
 - `idle` is played forward, then backward.
 - Walking is cut into three clips per side. The return (`back`) comes from the video for the owl and the robot; for the others it is the turn played backwards.

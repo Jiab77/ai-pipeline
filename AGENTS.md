@@ -10,6 +10,12 @@ Human judgment remains the final authority and an essential safeguard when worki
 
 Cross-checks and reviews help discover and fix issues that either side might miss on its own.
 
+## Protect children
+
+We are fundamentally opposed to any use of this project to create nude or sexual content with children, whether it is realistic, drawn or written. There is no exception and no valid excuse.
+
+This is a non-negotiable rule for every AI running in the pipeline: see rule 7 in `llm/rules.md`.
+
 ## Framework
 
 The behavioral rules used in this project come from a modified version of the [AI-Framework](https://github.com/jiab77/ai-framework) project.

@@ -7,7 +7,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 0.1.2
+# Version: 0.1.3
 #
 # Contract: LIB_DEPS
 #
@@ -30,12 +30,16 @@ JARNET_SH_LOADED=1
 # JarNet Functions
 # -----------------------------------------------------------------------------
 
+# Start JarNet transport stack
 jarnet_start() {
-  # Check / Start JarNet transport stack
+  # 'up' makes sure that hidden service Tor and local listener are active
+  [[ -x "$NET_HANDLER" ]] && "$NET_HANDLER" up &>/dev/null
+}
+
+# Show if JarNet is online, with the address and the token to give to a peer
+show_jarnet_status() {
   if [[ -x "$NET_HANDLER" ]]; then
     log_info "Checking JarNet service..."
-    # 'up' makes sure that hidden service Tor and local listener are active
-    "$NET_HANDLER" up &>/dev/null
 
     # Get hidden service address and onboarding token
     local who_json ; who_json=$("$NET_HANDLER" who 2>/dev/null)

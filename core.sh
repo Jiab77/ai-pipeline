@@ -129,6 +129,7 @@ LIB_DEPS=(              # Orders matter!
   "clients"             # Tor proxy endpoints for each client
   "tor"                 # Tor routing helpers
   "jarnet"              # JarNet helpers
+  "avatar"              # AI avatar helpers
   "media"               # media helpers
   "memory"              # LLM memory management
   "history"             # LLM history management
@@ -1851,17 +1852,6 @@ route_request() {
 # Primary Inference Layer
 # -----------------------------------------------------------------------------
 
-# Brings the AI avatar to life on the desktop, when it is enabled
-avatar_start() {
-  [[ -x $AVATAR_HANDLER ]] || return
-  "$AVATAR_HANDLER" start </dev/null >/dev/null && AVATAR_STARTED=true
-}
-
-# Shows a mood on the AI avatar, when it is on the desktop
-avatar_react() {
-  [[ -x $AVATAR_HANDLER ]] && "$AVATAR_HANDLER" play "$1" </dev/null &>/dev/null &
-}
-
 send_message() {
   local start_time=$SECONDS
   local prompt="$1"
@@ -2372,6 +2362,7 @@ run_agent() {
 
   # 1. Check / Start JarNet transport stack
   jarnet_start
+  show_jarnet_status
   mailbox_init
   log_info "Starting JarNet watch mode in $wait_time seconds..."
   log_info "Press [q] to stop once started."
@@ -2457,6 +2448,7 @@ run_agent() {
             USE_ANIMATE=false
 
             # LLM Call (capture the text response)
+            avatar_react think
             reply_output=$(run_inference_loop "$CHAT_MODEL" "$payload_msg" "all" "false" "stderr" "false" "" "$payload_msg" 2>/dev/null)
 
             # Restore animation spinner after replying (so that it remains when returning to 'chat' mode)
@@ -2472,9 +2464,13 @@ run_agent() {
               reply_out=$("$NET_HANDLER" reply "$peer_sid" "$peer_from" "$clean_reply" "$peer_ts") || reply_rc=$?
               if (( reply_rc == 0 )); then
                 log_success "Response sent to ${peer_from} (re: ${peer_ts})."
+                avatar_react joy
               else
                 log_error "Reply to ${peer_from} refused (rc=${reply_rc}): ${reply_out}"
+                avatar_react cry
               fi
+            else
+              avatar_react cry   # The model answered nothing
             fi
           fi
           (( i++ ))
@@ -2712,6 +2708,18 @@ EOF
   INPUT_FILE2="$3"
 }
 
+# Start the plugins given by name, when they are enabled
+init_plugins() {
+  local p
+  for p in "$@"; do
+    case $p in
+      jarnet) if [[ $RUN_MODE == "chat" && $START_JARNET == true ]]; then jarnet_start ; fi ;;
+      avatar) if [[ ( $RUN_MODE == "chat" || $RUN_MODE == "auto" ) && $AVATAR_ENABLED == true ]]; then avatar_start ; fi ;;
+           *) error "Unknown plugin defined: $p" ;;
+    esac
+  done
+}
+
 # Initialize pipeline core
 init_core() {
   local quant_upper ; quant_upper=$(to_upper "$QUANTIZATION")
@@ -2795,12 +2803,12 @@ init_core() {
     fi
   fi
 
-  # Start the AI avatar (if enabled)
-  [[ ( $RUN_MODE == "chat" || $RUN_MODE == "auto" ) && $AVATAR_ENABLED == true ]] && avatar_start
-
   # Download models when necessary
   [[ ! $BACKEND == "external" && ! $RUN_MODE == "server" ]] && PULL_MODELS=true
   [[ $PULL_MODELS == true ]] && download_local_models
+
+  # Start JarNet when enabled ('auto' mode starts it by itself)
+  init_plugins jarnet
 }
 
 # -----------------------------------------------------------------------------

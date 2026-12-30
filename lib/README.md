@@ -21,7 +21,8 @@ The libraries come in two families:
 | [`tag.sh`](tag.sh) | Core | Experimental Anti-XPIA layer: per-session device tag and output redaction. |
 | [`keychest.sh`](keychest.sh) | Core | Key chest management: master key handling, keyring, encrypted provider keys, interactive setup. |
 | [`tor.sh`](tor.sh) | Core | Tor routing helpers: detection, detached startup, reachability checks, service lifecycle (the config is loaded by `clients.sh`). |
-| [`jarnet.sh`](jarnet.sh) | Core | JarNet P2P network helpers (`jarnet_start`). |
+| [`jarnet.sh`](jarnet.sh) | Core | JarNet P2P network helpers (`jarnet_start`, `show_jarnet_status`). |
+| [`avatar.sh`](avatar.sh) | Core | AI avatar helpers: start it with the chat (`avatar_start`), show its mood (`avatar_react`). |
 | [`media.sh`](media.sh) | Core | Media helpers: MIME detection (`get_mime_type`), type probes (`is_image_file`, `is_video_file`, `is_audio_file`), Base64 payload (`media_to_b64`), and `analyze_media`. |
 | [`memory.sh`](memory.sh) | Core | LLM memory management: self-architecture generation, memory bootstrapping, index scanning, consolidation, and heartbeat triggering. |
 | [`history.sh`](history.sh) | Core | LLM history management: normalization, healing of poisoned history files, and persistence. |

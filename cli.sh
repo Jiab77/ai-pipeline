@@ -145,9 +145,9 @@ init_cli() {
   # Quite obvious :P
   show_banner
 
-  # Loading JarNet when enabled
+  # Show the JarNet address when enabled
   if [[ $START_JARNET == true ]]; then
-    jarnet_start ; log  # Empty line
+    show_jarnet_status ; log  # Empty line
   fi
 
   # Quite obvious too :D
@@ -841,6 +841,9 @@ trap cleanup_the_mess EXIT TERM
 
 # Bootstrap core configurations and model settings
 init_core
+
+# Bring the avatar to life when enabled
+init_plugins avatar
 
 # Launch Interactive Loop, Pipeline or Agent-2-Agent mode depending on runtime state
 while true; do

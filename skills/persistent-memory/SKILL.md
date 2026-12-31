@@ -1,3 +1,8 @@
+---
+name: persistent-memory
+description: Set up one central memory shared by all the projects of a Claude Code user, instead of one memory per project. Covers the setting, moving the old memories, the format of a memory, what to save, working habits, limits and privacy. Use it when a Claude Code user wants Claude to remember them from one project to the next, repeats the same instructions in every project, or asks how CLAUDE.md, MEMORY.md and auto memory work. Only for Claude Code, not for the AI Pipeline, which has its own memory.
+---
+
 # 🧠 Central Memory Handbook — For Claude Code only, not for the AI Pipeline
 > **AI Pipeline Skills Library** — One memory for every project, written by the AI, reviewed by the human.
 
@@ -25,11 +30,11 @@ By default, auto memory is kept **per project**. What Claude learned about you i
 1. Download this file:
 
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/Jiab77/ai-pipeline/main/skills/claude-memory.md
+   curl -fsSL -o persistent-memory.md https://raw.githubusercontent.com/Jiab77/ai-pipeline/main/skills/persistent-memory/SKILL.md
    ```
 
 2. Read it, at least sections 3, 7 and 9. You are about to hand it to an AI, so know what it says.
-3. Start Claude Code in the same folder and tell it: *"Read claude-memory.md and help me set it up."*
+3. Start Claude Code in the same folder and tell it: *"Read persistent-memory.md and help me set it up."*
 
 Claude then follows the contract in section 2.
 
@@ -197,4 +202,4 @@ The setting takes one minute. These habits are what make the difference *(observ
 
 ---
 
-*Part of the [AI Pipeline Skills Library](README.md). Shared under the repository's MIT license.*
+*Part of the [AI Pipeline Skills Library](../README.md). Shared under the repository's MIT license.*

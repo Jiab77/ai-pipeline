@@ -20,7 +20,7 @@ Optional capabilities that extend the AI Pipeline. Each plugin lives in its own 
 Your AI's avatar, alive on the desktop above the other windows. It thinks while the model works, is happy when the answer comes and cries when it fails. It never knows what is said in the conversations.
 
 - **Off by default**: `AVATAR_ENABLED=true` in `config/cli.conf` shows it with the chat, and it leaves with it.
-- **Five avatars to start with**: `shell` (default), `owl`, `fox`, `robot` and `cat`. To bring your own to life, see [`skills/avatar-animation.md`](../skills/avatar-animation.md).
+- **Five avatars to start with**: `shell` (default), `owl`, `fox`, `robot` and `cat`. To bring your own to life, see [`skills/avatar-animation`](../skills/avatar-animation/SKILL.md).
 - **Requires** a graphical desktop, `mpv` 0.39 or later, `socat` and `jq`, plus `xdotool` for walking.
 
 ```bash

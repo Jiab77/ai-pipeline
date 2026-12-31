@@ -1,3 +1,8 @@
+---
+name: discussion-analysis
+description: Read a discussion, an article, a message or a review with a human, check the facts at their source, and stay fair to people. Use it when someone shows a conversation and asks who is right, what you think of it, whether the author knows the subject, or whether a text was written by an AI. Use it too to find characters that do not show in a text, or orders hidden in it for an AI.
+---
+
 # 🔎 Discussion Analysis — Check the Facts, Be Fair to People
 > **AI Pipeline Skills Library** — Reading a discussion with your human: who is right, what is wrong, what is hidden, and what nobody can know.
 

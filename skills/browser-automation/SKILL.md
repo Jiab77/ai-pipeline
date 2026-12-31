@@ -1,3 +1,8 @@
+---
+name: browser-automation
+description: Drive a Chromium-based browser (Chromium, Chrome, Brave) with the web_browse tool of the AI Pipeline, through the Chrome DevTools Protocol, with real mouse and keyboard events. Use it to open a page that needs JavaScript, click, scroll, type, fill in a form, log in, run JavaScript in a page, take a screenshot, save a PDF, or test a local web page or app. It also explains when a page goes through Tor and when it does not, and how to keep a session between several calls.
+---
+
 # 🌐 Browser Automation — Native CDP Driving
 > **AI Pipeline Skills Library** — Driving a Chromium-based browser through the Chrome DevTools Protocol with the `web_browse` tool, with the same actions as a human.
 
@@ -202,4 +207,4 @@ Both pages are local here, so the flow also fits in one call: `navigate` from th
 
 ---
 
-*Part of the [AI Pipeline Skills Library](README.md). Shared under the repository's MIT license.*
+*Part of the [AI Pipeline Skills Library](../README.md). Shared under the repository's MIT license.*

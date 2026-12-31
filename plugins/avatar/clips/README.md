@@ -1,6 +1,6 @@
 # How these characters were made
 
-Everything here was generated with AI models. This page gives the whole recipe, failures included, so that anyone can check it, redo a character or make another one. The method itself is explained step by step in [`skills/avatar-animation.md`](../../../skills/avatar-animation.md).
+Everything here was generated with AI models. This page gives the whole recipe, failures included, so that anyone can check it, redo a character or make another one. The method itself is explained step by step in [`skills/avatar-animation`](../../../skills/avatar-animation/SKILL.md).
 
 The characters come from **text descriptions only**: no photo, no drawing and no existing character was given to the models.
 

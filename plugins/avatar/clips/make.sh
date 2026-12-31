@@ -6,7 +6,7 @@
 # Removes the flat background and repairs what video models get wrong: camera
 # zoom, repeated images, end pose. Writes the clips that avatar.sh plays.
 # It generates nothing and never pays: make the portrait and the videos first,
-# as explained in skills/avatar-animation.md.
+# as explained in skills/avatar-animation/SKILL.md.
 #
 # Author: Jiab77
 # Collaborator: Claude

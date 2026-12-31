@@ -1,3 +1,8 @@
+---
+name: goaccess
+description: Analyze web server access logs on the machine with GoAccess, in the terminal or as an HTML, JSON or CSV report. Use it when someone mentions GoAccess or an access log (nginx, Apache or another server), wants to know the traffic, the visitors, the errors, the slow pages, the bots or the bandwidth of a website, or needs a log format that GoAccess refuses to read. Covers log formats, reading the numbers honestly, several sites, log rotation, live reports, GeoIP and privacy.
+---
+
 # 📊 GoAccess — Web Log Analysis Handbook
 > **AI Pipeline Skills Library** — Local HTTP traffic analysis, reproducible reports, and privacy-aware operation.
 
@@ -341,4 +346,4 @@ The README, online manual extraction, GoAccess manual source, upstream configura
 
 ---
 
-*Part of the [AI Pipeline Skills Library](README.md). Shared publicly under the MIT license.*
+*Part of the [AI Pipeline Skills Library](../README.md). Shared publicly under the MIT license.*

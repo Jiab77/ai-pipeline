@@ -1,3 +1,8 @@
+---
+name: desktop
+description: See and control the visible desktop on Linux with the desktop_* tools of the AI Pipeline, through the XDG Desktop Portal and with the approval of the human. Use it when a task needs a graphical application, for example to click in a window, draw, move objects, use a keyboard shortcut, or look at what is on the screen. Covers starting and stopping a session, captures, the list of actions, mixing the desktop with the commands of an application, privacy and failures.
+---
+
 # 🖥️ Desktop Control — Visual Interaction & Hybrid Workflows
 > **AI Pipeline Skills Library** — User-authorized desktop control through the XDG Desktop Portal, with visual verification and native application commands.
 
@@ -118,10 +123,10 @@ Python-Fu, Script-Fu, and Blender scripting/MCP are examples of possible applica
 
 ## 8. References
 
-- Project plugin documentation: [`plugins/desktop/desktop.md`](../plugins/desktop/desktop.md) — requirements, CLI protocol, runtime, and limitations. Check it against the current implementation; documentation may lag later integrations.
+- Project plugin documentation: [`plugins/desktop/desktop.md`](../../plugins/desktop/desktop.md) — requirements, CLI protocol, runtime, and limitations. Check it against the current implementation; documentation may lag later integrations.
 - [XDG Desktop Portal — RemoteDesktop](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.RemoteDesktop.html)
 - [XDG Desktop Portal — ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html)
 
 ---
 
-*Part of the [AI Pipeline Skills Library](README.md). Shared under the repository's MIT license.*
+*Part of the [AI Pipeline Skills Library](../README.md). Shared under the repository's MIT license.*

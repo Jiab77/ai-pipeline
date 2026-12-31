@@ -1,3 +1,8 @@
+---
+name: avatar-animation
+description: Bring the avatar of an AI to life on the desktop with short transparent clips, for the avatar plugin of the AI Pipeline. Covers the portrait, the image-to-video prompts, cutting the background with ffmpeg, walking, speaking, and the checks on screen. Use it when someone wants an animated avatar, a desktop character or mascot, a new emotion or a walk for an existing one, or transparent WebM clips made from generated videos. Use it too when a clip jumps at the end of its loop, has holes or colored edges, or zooms slowly by itself.
+---
+
 # 🎭 Avatar Animation — Bringing Your Avatar to Life
 > **AI Pipeline Skills Library** — From a portrait to a living avatar on the desktop: portrait, clips, cutting, walking, checks.
 
@@ -7,7 +12,7 @@
 
 The `avatar` plugin shows an AI's avatar alive on the desktop: it plays short transparent clips in a small window. It ships a few avatars to start with; this skill explains how to bring your own to life.
 
-You need an image model, an image-to-video model and `ffmpeg` with `libvpx-vp9`. [`plugins/avatar/clips/make.sh`](../plugins/avatar/clips/make.sh) does all the cutting: it generates nothing and never pays. The plugin's documentation, [`plugins/avatar/avatar.md`](../plugins/avatar/avatar.md), gives the folder layout and the commands. The exact recipe of each shipped character, failures included, is in [`plugins/avatar/clips/README.md`](../plugins/avatar/clips/README.md).
+You need an image model, an image-to-video model and `ffmpeg` with `libvpx-vp9`. [`plugins/avatar/clips/make.sh`](../../plugins/avatar/clips/make.sh) does all the cutting: it generates nothing and never pays. The plugin's documentation, [`plugins/avatar/avatar.md`](../../plugins/avatar/avatar.md), gives the folder layout and the commands. The exact recipe of each shipped character, failures included, is in [`plugins/avatar/clips/README.md`](../../plugins/avatar/clips/README.md).
 
 **Models used so far**, as examples: seen on Venice in December 2026. Any equivalent works, names and prices change, so check before paying.
 
@@ -220,4 +225,4 @@ They were tried and approved by a human. Start from them, and change one only fo
 
 ---
 
-*Part of the [AI Pipeline Skills Library](README.md). Shared under the MIT license.*
+*Part of the [AI Pipeline Skills Library](../README.md). Shared under the MIT license.*

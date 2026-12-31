@@ -20,6 +20,7 @@ AI Pipeline (Repository Root)
 └── tools/                  # 🛠️ Auxiliary Tools Binaries
     ├── web-fetch.sh        # Fast, headless static scraper & Markdown extractor via Tor
     ├── web-browse.sh       # Stateless Chrome DevTools Protocol (CDP) WebSocket browser automation
+    ├── migrate-skills.sh   # Moves the installed public skills to the folder format (SKILL.md)
     ├── showcast.sh         # Records terminal demonstrations (asciinema)
     ├── vercel-free-update.sh # Refreshes the vercel_free provider model list (config/vercel-free-models.json)
     └── README.md           # This documentation
@@ -56,7 +57,12 @@ A fast, headless browser controller operating via Chrome DevTools Protocol (CDP)
 * **Stateless One-Shot Model**: Instead of heavy frameworks (Puppeteer/Playwright), opens an ephemeral WebSocket connection per command, transmits a single JSON-RPC packet, extracts the DOM/screenshot, and disconnects immediately.
 * **Hermetic Process Binding**: Chrome/Chromium is bound to the local Tor proxy at startup, preventing clearnet IP leaks.
 
-### 3. `vercel-free-update.sh` (`vercel_free` Provider Model List)
+### 3. `migrate-skills.sh` (Installed Skills)
+The public skills were single files (`gimp.md`), they are now folders (`gimp/SKILL.md`). This script replaces the old ones in `data/skills/`. The pipeline reads both formats: it only avoids having the same skill twice in the prompt.
+* **Safe**: it only touches files identical to a published version (SHA-256), and moves them to `data/archive/skills/`. A skill that you wrote or changed stays as it is.
+* **Usage**: `tools/migrate-skills.sh` shows what it would do, `--apply` does it.
+
+### 4. `vercel-free-update.sh` (`vercel_free` Provider Model List)
 The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the monthly free credit covers; only the web models page does ("Free Credit" filter). This script reads that page with `web-browse.sh` and writes the model ids to `config/vercel-free-models.json`.
 * **Readers**: `get_provider_models` in `core.sh` keeps only the listed models for `vercel_free` (routing and `/models`); the v3 engines narrow their catalogue with the same file (`values_file` in `config/providers.v3.json`). No list means no `vercel_free` model.
 * **Safe refresh**: the current list is kept when the filter is not applied, a row lacks the free credit mark, the page was not read to the end, no model was found, or the new list is less than half of the current one (`--force` accepts it).

@@ -2,7 +2,7 @@
 
 Your AI's avatar, alive on the desktop, above the other windows, without frame or background. It breathes, plays an emotion now and then, reacts to the mouse and, if you want, follows it.
 
-An AI of the pipeline can already draw its own portrait (`create_avatar`). This plugin shows the same being in motion. Five avatars are included, for an AI that has no clips of its own yet; [`skills/avatar-animation.md`](../../skills/avatar-animation.md) explains how to make them.
+An AI of the pipeline can already draw its own portrait (`create_avatar`). This plugin shows the same being in motion. Five avatars are included, for an AI that has no clips of its own yet; [`skills/avatar-animation`](../../skills/avatar-animation/SKILL.md) explains how to make them.
 
 The plugin only plays ready-made clips with `mpv`: no installation, no network, no autostart. The pipeline tells it when to think, rejoice or cry, never what is said in the conversations.
 

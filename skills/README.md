@@ -11,6 +11,7 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 | Skill | Domain | Description |
 | :--- | :--- | :--- |
 | [`avatar-animation.md`](avatar-animation.md) | Living Avatar | Bringing your own avatar to life, for the **avatar** plugin: portrait, clips, transparent cutting, walking, checks. |
+| [`blender`](blender/SKILL.md) | 3D Models | Building 3D models in Python for **Blender**: objects, small living characters, textures, checks, export to a game engine. A folder with its own scripts. |
 | [`browser-automation.md`](browser-automation.md) | Browser Automation | Driving a Chromium-based browser through the Chrome DevTools Protocol with native input events: actions, Tor and local routing, session persistence. |
 | [`claude-memory.md`](claude-memory.md) | Claude Code only | **Not for the pipeline entity.** One central memory for all your Claude Code projects: setup, format, habits, limits, and privacy rules. |
 | [`desktop.md`](desktop.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
@@ -31,7 +32,7 @@ To make these public skills available to your agent, copy them into your active 
 ```bash
 # From the repository root:
 mkdir -p data/skills
-cp skills/*.md data/skills/
+cp -r skills/* data/skills/
 ```
 
 ### 2. Launch the Assistant

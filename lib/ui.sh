@@ -76,7 +76,14 @@ preview_image() {
   # showing nothing. Options appeared in --link 1.18.0, --label 1.16.0, --align 1.14.0
   # (seen on Termux and macOS; Debian 12 ships 1.12.4, Debian 13 ships 1.14.5)
   local display_position="top,center"
-  local display_size="48x24"
+  local rows=24 lines
+  # A real image (kitty protocol: Ghostty, kitty) only scrolls with the text when it fits entirely in the
+  # scroll region of the status bar, otherwise it stays stuck at the bottom: smaller in a small window,
+  # and the room is made before drawing it (label and new line: 2 more rows)
+  lines=$( { stty size < /dev/tty ; } 2>/dev/null ) ; lines=${lines%% *}
+  [[ $lines =~ ^[0-9]+$ ]] && (( lines > 9 && rows > lines - 6 )) && rows=$(( lines - 6 ))
+  printf '%*s\033[%dA' "$(( rows + 2 ))" '' "$(( rows + 2 ))" | tr ' ' '\n' > /dev/tty
+  local display_size="48x$rows"
   chafa --label on --link on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
     || chafa --label on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
     || chafa --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \

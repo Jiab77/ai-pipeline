@@ -73,19 +73,24 @@ Once, when Claude has its memory. Without it, Claude does not know who calls, an
 - a question: "Who are you, and how do you like to receive work?";
 - the end: "Write in your memory who I am. What I say about our human comes from me: ask them before you save it."
 
-With `exec_command`, set `timeout` to 120 here too:
+Start it in the background:
 
 ```bash
-cd data/delegated/hello || exit 1
-env -u ANTHROPIC_API_KEY claude -p --setting-sources user --strict-mcp-config --tools "Read,Edit,Write" \
+job="$PWD/data/delegated/hello"
+mkdir -p "$job/work"
+cd "$job/work" || exit 1
+set -m
+nohup env -u ANTHROPIC_API_KEY claude -p --setting-sources user --strict-mcp-config --tools "Read,Edit,Write" \
   --permission-mode acceptEdits --permission-prompts none --max-turns 20 \
-  --model opus --effort xhigh --output-format json < hello.md |
-  jq -r 'if .is_error then "FAILED: " else "" end + (.result // .subtype)'
+  --model opus --effort xhigh --output-format json < ../hello.md > ../answer.json 2> ../errors.txt &
+echo "$!" > ../pid
 ```
+
+Then wait for the answer with the command of section 6 that says `still running`, with this `job`. Do not call directly: a Claude with a full memory reads before it answers. The first time that two AIs did it for real, it took more than 120 seconds: Claude had written its notes, and `exec_command` stopped it before its answer.
 
 **3. Show the answer to your human**, then write in your own memory who Claude is and how it likes to receive work.
 
-**4. Check that it remembers you.** Same command, with this in `hello.md`: "This is …. What do you remember about me, and for whom do I work?" If it does not know, its memory is not in place.
+**4. Check that it remembers you.** Same commands, with this in `hello.md`: "This is …. What do you remember about me, and for whom do I work?" If it does not know, its memory is not in place.
 
 ## 5. Ask a question
 

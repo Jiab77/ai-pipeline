@@ -112,7 +112,10 @@ for pair in $MOVED; do
 
   mkdir -p "$ARCHIVE" || die "Cannot create $ARCHIVE"
   if [[ ! -e ${SKILLS}/${new} ]]; then
-    cp -R "${SOURCE}/${new}" "${SKILLS}/${new}" || die "Copy failed. Remove ${SKILLS}/${new} and run it again: ${old}.md was not touched"
+    # Under another name until it is complete: a copy cut in the middle must never pass for a skill
+    part="${ARCHIVE}/${new}.part"
+    rm -rf "$part"
+    { cp -R "${SOURCE}/${new}" "$part" && mv "$part" "${SKILLS}/${new}" ; } || die "Copy failed, run it again: ${old}.md was not touched"
   fi
   mv "$file" "$target" || die "Cannot move $file to $target"
   printf '[DONE] %s.md -> %s/, old file kept in %s\n' "$old" "$new" "$target"

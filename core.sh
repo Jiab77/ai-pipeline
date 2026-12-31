@@ -603,6 +603,7 @@ set_temp_files() {
   TEMP_PAYLOAD_MESSAGES="${TMPDIR}/payload_messages.json"
   TEMP_PAYLOAD_SYSTEM="${TMPDIR}/payload_system.txt"
   TEMP_PAYLOAD_USER="${TMPDIR}/payload_user.txt"
+  TEMP_AUTO_LOG="${TMPDIR}/auto_log.txt"
   TEMP_STATE_FILE="${CONFIG_DIR}/temp_state.json"
   INFOMANIAK_PID_FILE="${TMPDIR}/infomaniak.pid"
 }
@@ -2449,7 +2450,7 @@ run_agent() {
 
             # LLM Call (capture the text response)
             avatar_react think
-            reply_output=$(run_inference_loop "$CHAT_MODEL" "$payload_msg" "all" "false" "stderr" "false" "" "$payload_msg" 2>/dev/null)
+            reply_output=$(run_inference_loop "$CHAT_MODEL" "$payload_msg" "all" "true" "stderr" "false" "" "$payload_msg" 2>"$TEMP_AUTO_LOG")
 
             # Restore animation spinner after replying (so that it remains when returning to 'chat' mode)
             USE_ANIMATE=true
@@ -2470,7 +2471,9 @@ run_agent() {
                 avatar_react cry
               fi
             else
-              avatar_react cry   # The model answered nothing
+              log_error "No answer from the model: nothing sent to ${peer_from}."
+              sed -n '/\[ERROR\]/,$p' "$TEMP_AUTO_LOG" >&2   # The reason, when there is one
+              avatar_react cry
             fi
           fi
           (( i++ ))

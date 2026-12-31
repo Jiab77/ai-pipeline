@@ -13,6 +13,7 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 | [`avatar-animation`](avatar-animation/SKILL.md) | Living Avatar | Bringing your own avatar to life, for the **avatar** plugin: portrait, clips, transparent cutting, walking, checks. |
 | [`blender`](blender/SKILL.md) | 3D Models | Building 3D models in Python for **Blender**: objects, small living characters, textures, checks, export to a game engine. With its own scripts. |
 | [`browser-automation`](browser-automation/SKILL.md) | Browser Automation | Driving a Chromium-based browser through the Chrome DevTools Protocol with native input events: actions, Tor and local routing, session persistence. |
+| [`cli-bridge`](cli-bridge/SKILL.md) | Delegation to Claude | Giving work to Claude through the official `claude -p` and the subscription of the human, without an API key: setup, questions, tasks in the background, checks, limits. |
 | [`desktop`](desktop/SKILL.md) | Desktop Control | Authorized visual desktop interaction and hybrid workflows. |
 | [`discussion-analysis`](discussion-analysis/SKILL.md) | Discussion Analysis | Reading a discussion with your human: who is right, what is wrong, what is hidden, and what nobody can know. |
 | [`gimp`](gimp/SKILL.md) | GIMP | Visual editing and application-native Python-Fu / Script-Fu workflows. |

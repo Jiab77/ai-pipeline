@@ -304,6 +304,20 @@ Use **DB-IP** (https://db-ip.com/) as a GeoIP data source. The GoAccess manual e
 - Lite databases are updated **monthly** and have reduced coverage and accuracy compared with the commercial editions. Record the database edition/date for reproducibility; updates are operator-managed, not an implicit GoAccess feature.
 - Lite data is licensed **CC BY 4.0** and requires attribution to DB-IP. DB-IP specifies a link back on web pages displaying or using its results. Ensure HTML reports carry the required attribution; do not assume GoAccess inserts it automatically. This data license is separate from this handbook's MIT license.
 
+##### Download metadata, tooling, and integrity checks
+
+Use **Bash + htmlq + jq**, as needed, for this workflow: Bash for orchestration, `htmlq` for structured HTML extraction, and `jq` for JSON processing. Check the required binaries first. **Use Python only as a fallback when the necessary binaries are absent**, not merely for convenience. Do not install missing dependencies automatically.
+
+1. Read the edition's download page: Country at https://db-ip.com/db/download/ip-to-country-lite or City at https://db-ip.com/db/download/ip-to-city-lite. Each page has separate **CSV and MMDB blocks**, with release month, record count, file size, `MD5SUM`, and `SHA1SUM`. Select the MMDB block explicitly; do not simply take the first checksum on the page.
+2. Associate the selected block's **Release** with the download month. The observed URL pattern is `https://download.db-ip.com/free/dbip-<edition>-lite-YYYY-MM.mmdb.gz`, with `country` or `city` as the edition. Prefer the actual page link and verify its edition/month; do not assume the current calendar month has already been published.
+3. Download into an authorized workspace, respecting the configured network policy. Check transfer success before proceeding; do not treat an HTML error response as a database.
+4. **Decompress first, then verify the `.mmdb` file** against the selected block's checksums. The published MMDB checksums concern the decompressed database, not its `.gz` archive. Keep the previous working database if extraction or verification fails.
+5. Record source URL, edition, release, and verification result. Use the database in GoAccess only after successful validation. MD5/SHA1 provide compatibility with the publisher's checks, not a modern cryptographic authenticity guarantee.
+
+**Observed on 2026-11-25 and 2026-12-31:** the Country MMDB of the month was downloaded and decompressed; local MD5 and SHA1 outputs matched the values extracted from its MMDB page block. The Country and City pages have the same structure, but this does **not** establish a completed City download/integrity test or a GoAccess runtime test.
+
+**Extraction fallback:** a page-reading tool returning only `error` does not establish that the origin is unavailable or that Tor is responsible. Retrieve the raw HTML through the permitted network route and inspect its structure with `htmlq`; use `jq` if a structured JSON intermediate is useful. Keep checksums associated with their edition, format, and release. Do not silently bypass a configured proxy when changing tools.
+
 Example with an already downloaded, decompressed, authorized local City database (illustrative filename):
 
 ```sh
@@ -314,7 +328,10 @@ goaccess access.log --no-global-config --log-format=COMBINED \
 
 `--geoip-database` takes a local database path; upstream allows repeating it for multiple databases, for example City plus ASN. Verify support in the installed build. This example is documentation-reviewed, not deployment-tested.
 
-**API versus local database:** DB-IP also offers a REST API, but it is not the integration used by GoAccess's `--geoip-database` option. Local MMDB lookups do not send each visitor IP to DB-IP and do not require per-IP API calls. An API-based enrichment workflow would disclose queried IPs to a third party and requires separate authorization and review. Database downloads must respect the configured network policy. GeoIP locates an address approximately, not a person; VPN, Tor, and proxy addresses may locate an exit rather than the visitor.
+**API versus local database:** DB-IP also offers a **free REST API without an API key**, documented at https://db-ip.com/api/doc.php (reviewed 2026-12-31). A single-address lookup uses `https://api.db-ip.com/v2/free/<IP>` and returns JSON. An explicit public-address lookup of `8.8.8.8` was tested on 2026-11-25 through Tor, and again on 2026-12-31: the response included `ipAddress`, continent/country codes and names, `stateProvCode`, `stateProv`, and `city`. This validates one free lookup, not bulk capacity or accuracy for arbitrary addresses. Check current free-tier quotas, terms, and attribution requirements before use; do not assume paid-plan features, localization, AS details, or batch allowances apply to the free tier. Process JSON with `jq`; account for API error objects (`errorCode` and `error`) rather than assuming every response contains location data.
+
+The API is **not** the integration used by GoAccess's `--geoip-database` option. Local MMDB lookups do not send each visitor IP to DB-IP and do not require per-IP API calls. An API-based enrichment workflow would disclose queried IPs to a third party and requires separate authorization and review; do not automatically submit visitor IPs from logs. Preserve the configured network route and use an explicit target IP rather than a caller-IP lookup when avoiding unnecessary address disclosure. Database downloads must also respect the configured network policy. GeoIP locates an address approximately, not a person; VPN, Tor, and proxy addresses may locate an exit rather than the visitor.
+
 ### Resources
 
 Storage is primarily in memory, with optional persistence. High-cardinality URLs and long retention windows can consume substantial RAM. Prefer bounded windows and justified filters. Parallel parsing options such as `--jobs` are version-dependent; benchmark rather than selecting a thread count blindly. A progress indicator's parsing requests/second must not be confused with live site traffic.
@@ -340,6 +357,7 @@ Storage is primarily in memory, with optional persistence. High-cardinality URLs
 - Upstream configuration example: https://github.com/allinurl/goaccess/blob/master/config/goaccess.conf
 - Apache HTTP Server 2.4 logging reference: https://httpd.apache.org/docs/2.4/mod/mod_log_config.html
 - DB-IP: https://db-ip.com/
+- DB-IP API: https://db-ip.com/api/doc.php
 - DB-IP Lite downloads and licensing: https://db-ip.com/db/lite.php
 
 The README, online manual extraction, GoAccess manual source, upstream configuration, and Apache logging documentation (including its XML source) informed this handbook. Consult version-matched documentation for exact option contracts. Examples here were reviewed as documentation; they have not been executed as part of this publication.

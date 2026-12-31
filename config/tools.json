@@ -79,7 +79,7 @@
           },
           "timeout": {
             "type": "string",
-            "description": "Timeout in seconds (default 10, max 60)"
+            "description": "Timeout in seconds (default 60, max 120)"
           }
         },
         "required": ["command"]
@@ -97,7 +97,7 @@
           "command": { "type": "string", "description": "Shell command to execute" },
           "cmd": { "type": "string", "description": "Alias for command" },
           "max_output_size": { "type": "string", "description": "Maximum output size in bytes (default 16384)" },
-          "timeout": { "type": "string", "description": "Timeout in seconds (default 10, max 60)" }
+          "timeout": { "type": "string", "description": "Timeout in seconds (default 60, max 120)" }
         },
         "required": ["command"]
       }

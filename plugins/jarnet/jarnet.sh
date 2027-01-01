@@ -8,7 +8,7 @@
 #
 # Author: Jiab77
 # Collaborators: Jarvis / Claude
-# Version: 1.3.5
+# Version: 1.3.6
 #
 # Contract: jarnet.md 1.3; wire envelope v:1
 # Conformance oracle: tests/jarnet-selftest.sh
@@ -173,8 +173,10 @@ J_SIDF="${JARNET_DIR}/.sid"             # session id, stable while the file live
 J_KEYS="${JARNET_DIR}/keys"             # keys/<alias>.addr = derived cache; .key = identity
 J_HOLDER="${JARNET_DIR}/.holder.pid"    # the control connection, kept open
 J_HRESP="${JARNET_DIR}/.holder.resp"    # this up's control answers (rewritten per up)
+J_PORT="${JARNET_DIR}/.listener.port"   # the loopback port picked by 'up'
+J_HPORT="${JARNET_DIR}/.holder.port"    # the loopback port the onion address leads to
 
-LPORT="${JR_LPORT:-18080}"              # loopback port behind the virtual port 80
+LPORT_DEFAULT=18080                     # loopback port behind the virtual port 80
 READ_TMO="${JR_READ_TMO:-15}"           # §10.5: the read window is 15 s
 SEND_TMO="${JR_SEND_TMO:-45}"           # §10.5: the send window is 45 s
 HSFETCH_TMO="${JR_HSFETCH_TMO:-5}"      # status: bounded local HSFETCH observation
@@ -1198,6 +1200,25 @@ jarn_listener_pid() {
   printf '%s' "$pid"; return 0
 }
 
+# 'up' picks the port, every other command must find the same one
+jarn_port_load() {
+  local port=""
+  [[ -r $J_PORT ]] && port=$(tr -dc '0-9' < "$J_PORT" 2>/dev/null)
+  LPORT="${JR_LPORT:-${port:-$LPORT_DEFAULT}}"
+}
+
+# The default port, or the next free one: several instances can share a machine
+jarn_port_pick() {
+  local port
+  for (( port = LPORT_DEFAULT; port < LPORT_DEFAULT + 20; port++ )); do
+    if ! _timeout 2 bash -c "</dev/tcp/127.0.0.1/${port}" &>/dev/null; then
+      LPORT="$port"
+      return 0
+    fi
+  done
+  return 1
+}
+
 jarn_listener_start() {
   local pid="" probe="" adopted="" c p0=""
   mkdir -p "$JARNET_DIR"
@@ -1223,8 +1244,14 @@ jarn_listener_start() {
       printf '%s\n' "$adopted" > "$J_PID"
       printf '%s' "$adopted"; return 0
     fi
-    printf '0'; return 4
+    [[ -n ${JR_LPORT:-} ]] && { printf '0'; return 4; }
   fi
+
+  # A port given with JR_LPORT is never changed
+  if [[ -z ${JR_LPORT:-} ]]; then
+    jarn_port_pick || { printf '0'; return 4; }
+  fi
+  printf '%s\n' "$LPORT" > "$J_PORT"
 
   # §4: the listener binds LOOPBACK ONLY — a socket reachable from a shared
   # interface is non-conformant, whatever the peer list believes.
@@ -1255,10 +1282,10 @@ jarn_listener_stop() {
   case $? in
     0) ;;
     2) printf 'foreign'; return 2 ;;   # another engine's pidfile: hands off
-    *) rm -f "$J_PID"; printf '0'; return 0 ;;
+    *) rm -f "$J_PID" "$J_PORT"; printf '0'; return 0 ;;
   esac
   kill "$pid" 2>/dev/null
-  rm -f "$J_PID" "$J_LINKS"
+  rm -f "$J_PID" "$J_PORT" "$J_LINKS"
   printf '%s' "$pid"; return 0
 }
 
@@ -1329,12 +1356,14 @@ jarn_publish_cleanup() {
   return 0
 }
 jarn_publish() {  # -> ServiceID (56 base32) on stdout
-  local alias key hex sid priv existing waited hp hrc diag
+  local alias key hex sid priv existing waited hp hrc diag hport="$LPORT_DEFAULT"
   # Idempotent only for a live holder of OURS. A foreign holder is hands off.
   hp=$(jarn_holder_pid); hrc=$?
   if (( hrc == 0 )) && [[ $hp != 0 ]]; then
-    # Its socat is the link to Tor: it dies when Tor restarts, the holder does not
-    if pgrep -P "$hp" -x socat >/dev/null 2>&1; then jarn_onion; return $?; fi
+    # Its socat is the link to Tor: it dies when Tor restarts, the holder does not.
+    # After a change of port, the address would lead to the listener of someone else
+    [[ -r $J_HPORT ]] && hport=$(tr -dc '0-9' < "$J_HPORT" 2>/dev/null)
+    if [[ $hport == "$LPORT" ]] && pgrep -P "$hp" -x socat >/dev/null 2>&1; then jarn_onion; return $?; fi
     jarn_publish_cleanup "$hp" || return 7
   fi
   (( hrc == 2 )) && return 7
@@ -1378,6 +1407,7 @@ jarn_publish() {  # -> ServiceID (56 base32) on stdout
   ' _ "$CTRL" "$J_HRESP" "$LPORT" 3<<<"$hex" 4<<<"$key" </dev/null >/dev/null 2>&1 &
   hp=$!
   printf '%s\n' "$hp" > "$J_HOLDER"
+  printf '%s\n' "$LPORT" > "$J_HPORT"
 
   # The control answers on its own clock: poll the response file, die frankly
   # on an explicit Tor error code, time out without lying.
@@ -1480,6 +1510,7 @@ jarn_up() {
     || { jq -rc -n '{ok:false, error:"listener did not come up (socat missing, port busy/foreign, or engine not runnable)"}'; return 5; }
   [[ $pid =~ ^[1-9][0-9]*$ ]] \
     || { jq -rc -n '{ok:false, error:"listener ownership could not be established — nothing registered"}'; return 5; }
+  jarn_port_load   # Picked in the subshell above
 
   local onion="" registered=false holder=0 perr="" prc=0
   if (( offline == 0 )); then
@@ -1644,6 +1675,7 @@ EOF
 
 jarn_main() {
   local cmd="${1:-}"; shift || true
+  jarn_port_load
   case $cmd in
     who)    jarn_who ;;
     doctor) jarn_doctor ;;

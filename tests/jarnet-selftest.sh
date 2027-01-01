@@ -162,7 +162,7 @@ else ko "code=$c body=${b:0:80}"; fi
 # -- § 3 / § 5 -- ping is a first-class command, with input validation -------
 t "§3       ping <peer>: invalid address refused before network"
 ping_bad=$(bash "$ENGINE" ping "notanaddress" 2>/dev/null); ping_rc=$?
-if (( ping_rc == 3 )) && jq -e '.ok==false and .issue=="refused" and .error=="invalid address (56 expected)"'      <<< "$ping_bad" >/dev/null 2>&1; then ok
+if (( ping_rc == 3 )) && jq -e '.ok==false and .issue=="refused" and .error=="invalid or unknown peer: not in your peers, nor a 56-character address"'      <<< "$ping_bad" >/dev/null 2>&1; then ok
 else ko "rc=$ping_rc out=${ping_bad:0:100}"; fi
 
 # -- § 13 (b) -- a type outside the closed list is refused, not ignored ------

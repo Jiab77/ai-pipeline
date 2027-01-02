@@ -70,7 +70,7 @@ finally:
 - The character needs its rig **and** its high-resolution textures first.
 - `export_dcc` gives a folder or a `.zip` with `.dna`, `.png` and `.json` files. Epic provides ready-made tools for **Maya** and **Houdini**.
 - Blender is named by Epic as a possible target, but without an official tool: an add-on made by someone else is needed. Read it before installing it.
-- No `.glb` export is described on these pages. For a world in a browser, plan another road and try it early.
+- No `.glb` export is described on these pages. For a world in a browser, take [MPFB](humans.md): less beautiful, but it ends with a `.glb`.
 
 ## Next to objects made in Blender
 

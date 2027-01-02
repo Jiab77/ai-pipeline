@@ -1,6 +1,6 @@
 ---
 name: blender
-description: Build game-ready 3D models by writing Python for Blender (bpy), without modeling by hand. Use it as soon as someone mentions Blender, bpy, .blend, .glb, .gltf or FBX, wants an object, piece of furniture, prop, vehicle, building or setting in 3D, wants to reproduce an object from a picture, make PBR textures, renders or previews, animate a character by script (walk, talk, avatar clips), import a model into Unreal Engine, Unity or Godot, or create MetaHuman characters. Use it too when an imported model misbehaves - shifted origin, holes, reversed faces, flickering ground, wrong scale, invisible glass, too many triangles, or a collision that does not work.
+description: Build game-ready 3D models by writing Python for Blender (bpy), without modeling by hand. Use it as soon as someone mentions Blender, bpy, .blend, .glb, .gltf or FBX, wants an object, piece of furniture, prop, vehicle, building or setting in 3D, wants to reproduce an object from a picture, make PBR textures, renders or previews, animate a character by script (walk, talk, avatar clips), import a model into Unreal Engine, Unity or Godot, or create realistic humans (MPFB / MakeHuman, MetaHuman). Use it too when an imported model misbehaves - shifted origin, holes, reversed faces, flickering ground, wrong scale, invisible glass, too many triangles, or a collision that does not work.
 ---
 
 # 🧊 Blender — 3D Models by Script
@@ -16,7 +16,7 @@ Everything can be redone: change one measurement and run it again.
 
 Refuse in one sentence, and do not suggest a softer version or another tool.
 
-The method and the pitfalls come from a real game made with Unreal Engine. The scripts were tried in Blender 4.5, 5.0 and 5.3; the tools for living characters in 5.3 only.
+The method and the pitfalls come from a real game made with Unreal Engine. The scripts were tried in Blender 4.5, 5.0 and 5.3; the tools for living characters and the realistic humans in 5.3 only.
 
 ## What it does well, and badly
 
@@ -25,8 +25,8 @@ Say it plainly **before** starting, it saves hours:
 | | |
 |---|---|
 | **Very well** | hard and mechanical things: furniture, machines, vehicles, buildings, props, repetitive settings, planets and rocks |
-| **Fairly well** | stylized plants and creatures ([organic shapes](references/organic-shapes.md)), simple fabrics, small characters that breathe, walk and speak ([living character](references/living-character.md)), gestures on a realistic human (about an hour each, "fine", not beautiful) |
-| **Badly** | realistic faces, realistic animals, draped cloth. Suggest something else: [MetaHuman](references/metahumans.md) for realistic humans, or an existing model (Mixamo, Fab, Poly Haven, Sketchfab: check the license) |
+| **Fairly well** | stylized plants and creatures ([organic shapes](references/organic-shapes.md)), simple fabrics, small characters that breathe, walk and speak ([living character](references/living-character.md)), realistic humans with the free MPFB extension ([humans](references/humans.md)), gestures on them (about an hour each, "fine", not beautiful) |
+| **Badly** | realistic faces modeled from nothing, realistic animals, draped cloth. Suggest something else: MPFB, [MetaHuman](references/metahumans.md) for the most beautiful humans, or an existing model (Mixamo, Fab, Poly Haven, Sketchfab: check the license) |
 
 For something protected (a ship from a film, a known character): make an original design, not a copy.
 
@@ -39,7 +39,7 @@ Blender ships with its own Python, so the same scripts work on Windows, macOS an
 3. **You are in WSL and Blender is on Windows:** start the Windows program from WSL, see below.
 4. **No Blender, but a terminal with Python:** the `bpy` package gives Blender as a module. Each version of `bpy` accepts only one version of Python (3.11 for 4.5 and 5.0). It is a third-party download: ask the human before installing it.
 
-`--factory-startup` ignores the settings and add-ons of the human: the result is the same everywhere.
+`--factory-startup` ignores the settings and add-ons of the human: the result is the same everywhere. One exception: [MPFB](references/humans.md) is an extension, its scripts run without this option.
 
 ### From WSL, with the Blender of Windows
 
@@ -77,7 +77,7 @@ After two failed fixes of the same defect, change the approach (another base sha
 - **One object = one mesh** (`export()` merges). Exceptions, exported separately: glass, moving parts (doors, wheels), very large settings.
 - Names without accents or spaces: file `armchair.glb`, mesh `SM_Armchair`.
 - `clear_scene()` before each model: without a list of objects, `export()` takes the whole scene, including the model exported just before.
-- Budgets: small prop 1,000 to 5,000 triangles, furniture 5,000 to 20,000, centerpiece 50,000 or more.
+- Budgets: small prop 1,000 to 5,000 triangles, furniture 5,000 to 20,000, centerpiece 50,000 or more. Above, or for a browser: [light models](references/light-models.md).
 
 ## The tools in `scripts/`
 
@@ -88,6 +88,7 @@ After two failed fixes of the same defect, change the approach (another base sha
 | `check.py` | size, origin, triangles, **reversed faces**, **overlapping faces**, mixed glass, missing UVs |
 | `example_armchair.py` | complete example to copy |
 | `example_character.py` | complete example: a mushroom that breathes, walks and speaks |
+| `example_human.py` | complete example: a realistic adult, dressed, one person per seed (needs MPFB) |
 | `example_planets.py` | example of a family: one seed = one planet, sheet to choose on, crosses |
 | `grid.py` | graduated grid in centimeters on a flat picture, and the same one on your model |
 | `preview.py` | sheet of 4 pictures; `--check` runs `check.py` first, `--scale-figure` adds a 1.80 m figure, `--backfaces` paints the holes in pink, `--below` looks from below |
@@ -130,7 +131,9 @@ On a small PC without a graphics card (4-core Intel processor, 8 GB of memory): 
 | Make a plant, a rock, a planet, a creature, or many variants of one object | [`references/organic-shapes.md`](references/organic-shapes.md) |
 | Reproduce an object from a picture, real or generated | [`references/from-a-picture.md`](references/from-a-picture.md) |
 | Import into Unreal: axes, collisions, Nanite, versions | [`references/unreal.md`](references/unreal.md) |
-| Realistic humans, MetaHuman: license, script, export | [`references/metahumans.md`](references/metahumans.md) |
+| Realistic humans in Blender, with MPFB: install, packs, script, traps, export | [`references/humans.md`](references/humans.md) |
+| The most beautiful humans, in Unreal, with MetaHuman: license, script, export | [`references/metahumans.md`](references/metahumans.md) |
+| Too many triangles, model for a browser, a phone or a small PC | [`references/light-models.md`](references/light-models.md) |
 | Textures, screens, renders, graphics card | [`references/textures-and-renders.md`](references/textures-and-renders.md) |
 | Setting to walk in, large building, enlargement | [`references/large-settings.md`](references/large-settings.md) |
 | Clothes and shoes on a character, skin that shows through | [`references/clothes.md`](references/clothes.md) |

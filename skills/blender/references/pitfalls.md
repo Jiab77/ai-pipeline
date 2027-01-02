@@ -8,7 +8,7 @@
 | A tool floats above the hand | Origin on the ground instead of the handle | Build the tool around its handle, at (0, 0, 0) |
 | Seat in pieces, gaps between the back and the seat | Tilted boxes do not touch | `profile()`: a single shell that follows the curve |
 | Rings oval or too large | Scale applied to a ring already turned: wrong axis | Compute the right radius directly in `ring()` |
-| 200,000 triangles for an armchair | Smoothing 2 + bevels with 4 segments on each cushion | Smoothing 1, bevel with 2 segments: 4 or 5 times less, no visible difference |
+| 200,000 triangles for an armchair | Smoothing 2 + bevels with 4 segments on each cushion | Smoothing 1, bevel with 2 segments: 4 or 5 times less, no visible difference. For a model already made: [light models](light-models.md) |
 | Plant with tiny scattered leaves | Leaves too small | Fewer leaves, larger, in bunches at the end of the branches |
 
 ## Faces

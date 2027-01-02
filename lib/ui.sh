@@ -84,6 +84,15 @@ preview_image() {
   [[ $lines =~ ^[0-9]+$ ]] && (( lines > 9 && rows > lines - 6 )) && rows=$(( lines - 6 ))
   printf '%*s\033[%dA' "$(( rows + 2 ))" '' "$(( rows + 2 ))" | tr ' ' '\n' > /dev/tty
   local display_size="48x$rows"
+  # Under a scroll region (status bar), a picture that leaves by the top is lost: rule of the kitty protocol, seen in Ghostty.
+  # Drawn with special characters instead, it follows the text into the history. tmux is NOT needed: chafa only has this
+  # mode for tmux, so we ask for it, then sed removes the tmux envelope around each part
+  if [[ -z $TMUX && ( $TERM == "xterm-ghostty" || $TERM == "xterm-kitty" ) ]]; then
+    local e=$'\033'
+    chafa --format kitty --passthrough tmux --label on --link on --align "$display_position" --size "$display_size" "$1" 2>/dev/null \
+      | LC_ALL=C sed "s/${e}Ptmux;${e}//g; s/${e}${e}\\\\${e}\\\\/${e}\\\\/g" > /dev/tty
+    [[ ${PIPESTATUS[0]} -eq 0 ]] && return 0
+  fi
   chafa --label on --link on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
     || chafa --label on --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \
     || chafa --align "$display_position" --size "$display_size" "$1" > /dev/tty 2>/dev/null \

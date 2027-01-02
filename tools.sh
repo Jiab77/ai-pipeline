@@ -1220,7 +1220,32 @@ get_models() {
   filter_provider_models "$provider_val" "$operation_val" <<< "$raw"
 }
 
-# 21. Transcribe an audio file to text (STT).
+# 21. Return the credit balance of the active provider only.
+get_balance() {
+  local active_backend active_provider balance
+
+  # Load main library
+  load_core
+
+  [[ -r $STATE_FILE ]] || die "Missing state file: ${CONFIG_DIR##*/}/${STATE_FILE##*/}."
+  active_backend=$(jq -r '.backend // empty' "$STATE_FILE" 2>/dev/null)
+  active_provider=$(jq -r '.provider // empty' "$STATE_FILE" 2>/dev/null)
+
+  [[ $active_backend == "external" && -n $active_provider ]] && balance=$(get_credit_balance "$active_provider" 2>/dev/null)
+
+  if [[ -z $balance || $balance == "null" ]]; then
+    printf "Balance not available for '%s'.\n" "${active_provider:-unknown}"
+    return 0
+  fi
+
+  # OpenRouter returns what was spent, not what is left
+  case $active_provider in
+    openrouter*) printf '%s: %s USD used (the credit left is not available)\n' "$active_provider" "$balance" ;;
+    *) printf '%s: %s USD left\n' "$active_provider" "$balance" ;;
+  esac
+}
+
+# 22. Transcribe an audio file to text (STT).
 transcribe() {
   local audio_val language_val provider_val model_val
   local -a stt_args
@@ -1249,7 +1274,7 @@ transcribe() {
   transcribe_audio "${stt_args[@]}"
 }
 
-# 22. Synthesize speech from text (TTS).
+# 23. Synthesize speech from text (TTS).
 speak() {
   local text_val voice_val format_val provider_val model_val
   local -a tts_args
@@ -1280,7 +1305,7 @@ speak() {
   generate_speech "${tts_args[@]}" --play
 }
 
-# 23. Generate an avatar image and store directly in data/avatar/
+# 24. Generate an avatar image and store directly in data/avatar/
 create_avatar() {
   local prompt_val ratio_val size_val model_val provider_val resolution_val format_val
   local gen_dir gen_count
@@ -1358,13 +1383,13 @@ create_avatar() {
 # JarNet Protocol Tools (P2P Agent-to-Agent over Tor)
 # ==============================================================================
 
-# 24. Inspect local JarNet node identity, address, callsign and peers
+# 25. Inspect local JarNet node identity, address, callsign and peers
 jarnet_who() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" who
 }
 
-# 25. Ping a JarNet peer or onion address over Tor
+# 26. Ping a JarNet peer or onion address over Tor
 jarnet_ping() {
   local peer_val timeout_val
   {
@@ -1381,7 +1406,7 @@ jarnet_ping() {
   "$NET_HANDLER" ping "${args[@]}"
 }
 
-# 26. Send a direct message to a peer over JarNet
+# 27. Send a direct message to a peer over JarNet
 jarnet_send() {
   local peer_val body_val type_val re_val
   {
@@ -1402,7 +1427,7 @@ jarnet_send() {
   "$NET_HANDLER" send "${args[@]}"
 }
 
-# 27. Send an authenticated reply respecting session bounds
+# 28. Send an authenticated reply respecting session bounds
 jarnet_reply() {
   local sid_val reply_to_val body_val ts_val
   {
@@ -1423,7 +1448,7 @@ jarnet_reply() {
   "$NET_HANDLER" reply "${args[@]}"
 }
 
-# 28. Check inbox for incoming messages
+# 29. Check inbox for incoming messages
 jarnet_check() {
   local after_n_val
   {
@@ -1438,7 +1463,7 @@ jarnet_check() {
   "$NET_HANDLER" check "${args[@]}"
 }
 
-# 29. Add a peer to peers.txt from an onboarding token (Human gesture only)
+# 30. Add a peer to peers.txt from an onboarding token (Human gesture only)
 jarnet_peer_add() {
   local token_val alias_val note_val
   {
@@ -1457,7 +1482,7 @@ jarnet_peer_add() {
   "$NET_HANDLER" peer add "${args[@]}"
 }
 
-# 30. Start the JarNet transport stack and publish hidden service
+# 31. Start the JarNet transport stack and publish hidden service
 jarnet_up() {
   local link_peer_val offline_val
   {
@@ -1474,19 +1499,19 @@ jarnet_up() {
   "$NET_HANDLER" up "${args[@]}"
 }
 
-# 31. Stop the JarNet transport stack and unpublish hidden service
+# 32. Stop the JarNet transport stack and unpublish hidden service
 jarnet_down() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" down
 }
 
-# 32. Inspect technical runtime health and daemon status of JarNet
+# 33. Inspect technical runtime health and daemon status of JarNet
 jarnet_status() {
   [[ -x $NET_HANDLER ]] || die "JarNet plugin not available (${NET_HANDLER})."
   "$NET_HANDLER" status
 }
 
-# 33. Wait for new JarNet messages (bounded poll, §10.5 — reason in a closed set)
+# 34. Wait for new JarNet messages (bounded poll, §10.5 — reason in a closed set)
 jarnet_wait() {
   local timeout_val after_n_val
   {
@@ -1510,7 +1535,7 @@ jarnet_wait() {
 # Desktop Control Tools
 # ==============================================================================
 
-# 34. Manage desktop control service
+# 35. Manage desktop control service
 manage_desktop() {
   case $1 in
     start)
@@ -1528,7 +1553,7 @@ manage_desktop() {
   esac
 }
 
-# 35. Handle desktop capture calls
+# 36. Handle desktop capture calls
 handle_desktop_capture() {
   local result path rc=0
 
@@ -1549,7 +1574,7 @@ handle_desktop_capture() {
   printf '%s\n' "$result"
 }
 
-# 36. Handle desktop actions calls
+# 37. Handle desktop actions calls
 handle_desktop_actions() {
   local actions capture_after action request wait_ms delay result rc completed=0
 
@@ -1598,7 +1623,7 @@ handle_desktop_actions() {
 # Tor ControlPort Tools
 # ==============================================================================
 
-# 37. Get current Tor exit address
+# 38. Get current Tor exit address
 get_current_address() {
   # Load main core
   load_core
@@ -1611,7 +1636,7 @@ get_current_address() {
   fi
 }
 
-# 38. Get a new Tor exit address (SIGNAL NEWNYM via ControlPort)
+# 39. Get a new Tor exit address (SIGNAL NEWNYM via ControlPort)
 get_new_address() {
   # Load main core
   load_core

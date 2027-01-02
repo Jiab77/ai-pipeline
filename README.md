@@ -466,7 +466,7 @@ Switch with `aide memory index`, or `/memory index` and `/memory full` during a 
 </details>
 
 <details>
-<summary><b>Tools available to the model (41)</b></summary>
+<summary><b>Tools available to the model (42)</b></summary>
 
 | Group | Tools |
 |:---|:---|
@@ -474,7 +474,7 @@ Switch with `aide memory index`, or `/memory index` and `/memory full` during a 
 | Web | `web_search` (DuckDuckGo over Tor), `web_fetch` (GitHub, GitLab, Codeberg, SourceHut, Wikipedia aware), `web_browse` (Chrome over CDP, desktop and Android) |
 | Images and video | `create_image`, `edit_image`, `read_image`, `create_video`, `edit_video`, `read_video`, `create_avatar` |
 | Voice | `transcribe`, `speak` |
-| Self-inspection | `get_state`, `get_providers`, `get_models` |
+| Self-inspection | `get_state`, `get_providers`, `get_models`, `get_balance` |
 | Tor | `get_current_address`, `get_new_address` |
 | JarNet | `jarnet_who`, `jarnet_ping`, `jarnet_send`, `jarnet_reply`, `jarnet_check`, `jarnet_wait`, `jarnet_peer_add`, `jarnet_up`, `jarnet_down`, `jarnet_status` |
 | Desktop | `desktop_start`, `desktop_status`, `desktop_actions`, `desktop_capture`, `desktop_stop` |

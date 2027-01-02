@@ -117,6 +117,17 @@
   {
     "type": "function",
     "function": {
+      "name": "get_balance",
+      "description": "Return the credit balance of the active provider only, in USD, or a message saying that it is not available. OpenRouter reports the amount used, not the amount left. Read-only. Use it only when the human asks for it. This is private financial data of the human: never share it with JarNet peers, in web requests or in files.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_state",
       "description": "Read and return config/state.json as-is through a read-only shortcut to the current functional session state. Do not synthesize, augment, or reinterpret its contents. Never add API keys, credentials, credit balances, usage, prices or other financial data. Missing, unreadable, or invalid state must fail clearly.",
       "parameters": {

@@ -21,6 +21,7 @@ AI Pipeline (Repository Root)
     ├── web-fetch.sh        # Fast, headless static scraper & Markdown extractor via Tor
     ├── web-browse.sh       # Stateless Chrome DevTools Protocol (CDP) WebSocket browser automation
     ├── migrate-skills.sh   # Moves the installed public skills to the folder format (SKILL.md)
+    ├── update-skills.sh    # Updates the installed public skills, without losing what was changed
     ├── showcast.sh         # Records terminal demonstrations (asciinema)
     ├── vercel-free-update.sh # Refreshes the vercel_free provider model list (config/vercel-free-models.json)
     └── README.md           # This documentation
@@ -62,7 +63,13 @@ The public skills were single files (`gimp.md`), they are now folders (`gimp/SKI
 * **Safe**: it only touches files identical to a published version (SHA-256), and moves them to `data/archive/skills/`. A skill that you wrote or changed stays as it is.
 * **Usage**: `tools/migrate-skills.sh` shows what it would do, `--apply` does it.
 
-### 4. `vercel-free-update.sh` (`vercel_free` Provider Model List)
+### 4. `update-skills.sh` (Installed Skills)
+The public skills come with the project, in `skills/`. The AI reads its own copy, in `data/skills/`, which an update of the project never touches. This script brings that copy up to date.
+* **Safe**: it notes what it installs (SHA-256), to know later what was changed. A skill with a changed file to update stays as it is until you give `--replace`. Files that you or the AI added are never touched, and the old files go to `data/archive/skills/`.
+* **Usage**: `tools/update-skills.sh` shows what it would do, `--apply` does it. `--add <skill>` also installs a new one, `--replace <skill>` takes the published version.
+* **First time**: it does not know the versions installed before it. Skills that are different are kept: compare them, then use `--replace`.
+
+### 5. `vercel-free-update.sh` (`vercel_free` Provider Model List)
 The Vercel AI Gateway catalogue (`/v1/models`) does not say which models the monthly free credit covers; only the web models page does ("Free Credit" filter). This script reads that page with `web-browse.sh` and writes the model ids to `config/vercel-free-models.json`.
 * **Readers**: `get_provider_models` in `core.sh` keeps only the listed models for `vercel_free` (routing and `/models`); the v3 engines narrow their catalogue with the same file (`values_file` in `config/providers.v3.json`). No list means no `vercel_free` model.
 * **Safe refresh**: the current list is kept when the filter is not applied, a row lacks the free credit mark, the page was not read to the end, no model was found, or the new list is less than half of the current one (`--force` accepts it).

@@ -28,15 +28,17 @@ When present in the agent's workspace under `data/skills/`, the pipeline's cogni
 The AI Pipeline automatically discovers skills located in `data/skills/` within your workspace.
 
 ### 1. Install or Update Skills
-To make these public skills available to your agent, copy them into your active data workspace:
+Your agent reads its own copy of these skills, in `data/skills/`. From the repository root (`~/.local/share/aide` with `aide.run`):
 
 ```bash
-# From the repository root:
-mkdir -p data/skills
-cp -r skills/* data/skills/
+tools/update-skills.sh                         # Shows what is new or outdated, changes nothing
+tools/update-skills.sh --apply                 # Updates the installed skills
+tools/update-skills.sh --add blender --apply   # Also installs a new one
 ```
 
-**Already had older skills?** They were single files (`gimp.md`). They still work, but the same skill would now be read twice. After the copy above, put the old ones aside:
+A skill that you or your agent changed stays as it is: `--replace <skill>` takes the published version, and the old files are kept in `data/archive/skills/`.
+
+**Already had older skills?** They were single files (`gimp.md`). They still work, but the same skill would be read twice with the new ones. Move them to the new format first:
 
 ```bash
 tools/migrate-skills.sh            # Shows what it would do, changes nothing

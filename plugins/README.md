@@ -13,7 +13,7 @@ Optional capabilities that extend the AI Pipeline. Each plugin lives in its own 
 | File | Version | Role |
 | --- | --- | --- |
 | [`avatar.sh`](avatar/avatar.sh) | **0.1.0** | Shows the avatar with `mpv`, plays its emotions, makes it walk. |
-| [`avatar.conf`](avatar/avatar.conf) | — | Mouse buttons. |
+| [`avatar.conf`](avatar/avatar.conf) | — | Default mouse buttons; your own go in `config/avatar.conf`. |
 | [`avatar.md`](avatar/avatar.md) | **Plugin doc** | Requirements, commands, settings, walking, limits. |
 | [`clips/`](avatar/clips/README.md) | — | The five included avatars, and how they were made. |
 

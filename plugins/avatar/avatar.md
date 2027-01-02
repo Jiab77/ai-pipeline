@@ -38,6 +38,13 @@ sudo pacman -S mpv socat jq xdotool
 | Double click | Joy |
 | Double right click | Closes it |
 
+To change them, create `config/avatar.conf` with only the lines you want to change. It is loaded over the default [`avatar.conf`](avatar.conf), and updates leave it alone:
+
+```text
+MBTN_LEFT_DBL  run bash "${working-directory}/avatar.sh" play yawn
+MBTN_RIGHT_DBL ignore
+```
+
 | Variable | Meaning |
 | --- | --- |
 | `AVATAR_ENABLED` | `true`: starts with the chat (`false`) |

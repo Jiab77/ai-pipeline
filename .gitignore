@@ -31,3 +31,4 @@ providers.old.json
 state.json
 core.conf
 cli.conf
+/config/avatar.conf

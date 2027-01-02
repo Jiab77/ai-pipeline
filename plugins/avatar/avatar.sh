@@ -33,6 +33,9 @@ case ${BASH_SOURCE[0]} in
 esac
 BASE=$(CDPATH='' cd -- "$BASE" && pwd -P) || exit 1
 CLIPS=$BASE/clips
+AIDE_ROOT=${AIDE_ROOT:-${BASE%/*/*}}
+CONFIG_DIR=${AIDE_CONF_DIR:-$AIDE_ROOT/config}
+BINDINGS=$CONFIG_DIR/avatar.conf    # The user's own mouse bindings, loaded over the default ones
 PACE=60                    # What the walking clips are made for: pixels per second, at 420 pixels high
 DELAY=10                   # Tenths of a second between the mouse leaving and the first step
 # mpv runs any command received on this socket: keep it in a folder private to the user
@@ -138,6 +141,11 @@ avatar_start() {
     (( ++tries > 25 )) && fail "mpv did not start: $(<"$log")"
     sleep 0.2
   done
+  # Same way as 'config/cli.conf': the default file first, then the user's own over it, if there is one
+  if [[ -r $BINDINGS ]]; then
+    ask "$(jq -nc --arg f "$BINDINGS" '{command: ["load-input-conf", $f]}')" | grep -q '"success"' \
+      || printf '%s\n' "Mouse bindings not loaded: $BINDINGS" >&2
+  fi
   # mpv 0.40 and 0.41 put the window back at its start position at every new clip: once shown, forget that position
   case $(ask '{"command":["get_property","mpv-version"]}') in
     *0.40.*|*0.41.*)
